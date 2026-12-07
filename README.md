@@ -6,6 +6,31 @@
 게임 종류는 개발하면서 하나씩 추가한다.
 
 ---
+개발 환경
+클라이언트
+항목	내용
+엔진	Unity 6 (6000.6.12f1), Universal 2D
+언어	C#
+플랫폼	Android (IL2CPP, ARM64), 세로 화면
+에디터	VSCode + Unity 확장
+서버
+항목	내용
+언어	C++20
+OS	Linux (Ubuntu, 개발은 WSL2)
+네트워크	Asio (standalone)
+빌드	CMake + Ninja, GCC
+디버거	GDB
+에디터	VSCode (Remote - WSL) + C/C++, CMake Tools 확장
+통신
+항목	내용
+프로토콜	TCP
+패킷 구조	[uint32 bodyLen][uint16 packetId][body] (little-endian)
+직렬화	Protobuf (.proto 하나로 C++ / C# 코드 생성)
+공통
+항목	내용
+개발 PC	Windows 11 + WSL2 (Ubuntu)
+버전 관리	Git, GitHub
+---
 
 ## 게임 흐름
 
