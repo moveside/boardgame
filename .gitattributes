@@ -1,0 +1,35 @@
+# 기본: 텍스트는 저장소에 LF로 저장, 체크아웃도 LF (WSL/Windows 공통)
+* text=auto eol=lf
+
+# Windows 전용 스크립트는 CRLF
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# Unity YAML 에셋 (텍스트로 취급)
+*.unity      text eol=lf
+*.prefab     text eol=lf
+*.asset      text eol=lf
+*.meta       text eol=lf
+*.mat        text eol=lf
+*.anim       text eol=lf
+*.controller text eol=lf
+
+# 바이너리
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.psd  binary
+*.tga  binary
+*.fbx  binary
+*.obj  binary
+*.wav  binary
+*.mp3  binary
+*.ogg  binary
+*.ttf  binary
+*.otf  binary
+*.dll  binary
+*.so   binary
+*.exe  binary
+*.zip  binary

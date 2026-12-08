@@ -1,0 +1,56 @@
+# ===== 공통 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# Claude Code 개인 설정
+.claude/settings.local.json
+
+# ===== server (C++ / CMake) =====
+server/build/
+server/.cache/
+server/compile_commands.json
+
+# ===== client (Unity) =====
+client/[Ll]ibrary/
+client/[Tt]emp/
+client/[Oo]bj/
+client/[Bb]uild/
+client/[Bb]uilds/
+client/[Ll]ogs/
+client/[Uu]ser[Ss]ettings/
+client/[Mm]emoryCaptures/
+client/[Rr]ecordings/
+client/Assets/Plugins/Editor/JetBrains*
+client/.vs/
+client/.idea/
+client/.gradle/
+client/ExportedObj/
+client/.consulo/
+client/*.csproj
+client/*.unityproj
+client/*.sln
+client/*.slnx
+client/*.suo
+client/*.tmp
+client/*.user
+client/*.userprefs
+client/*.pidb
+client/*.booproj
+client/*.svd
+client/*.pdb
+client/*.mdb
+client/*.opendb
+client/*.VC.db
+client/*.pidb.meta
+client/*.pdb.meta
+client/*.mdb.meta
+client/sysinfo.txt
+client/*.apk
+client/*.aab
+client/*.unitypackage
+client/*.app
+client/crashlytics-build.properties
+client/[Aa]ssets/[Ss]treamingAssets/aa/*

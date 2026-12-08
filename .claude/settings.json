@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./client/Library/**)",
+      "Read(./client/Temp/**)",
+      "Read(./client/Logs/**)"
+    ]
+  }
+}
