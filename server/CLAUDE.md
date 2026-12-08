@@ -1,0 +1,41 @@
+# server (C++ 게임 서버)
+
+## 환경
+
+| 항목 | 내용 |
+|---|---|
+| 언어 | C++23 (`CMAKE_CXX_STANDARD 23`) |
+| 컴파일러 | Clang 21 (기본). GCC 15에서도 빌드되도록 유지 |
+| 표준 라이브러리 | libstdc++ 15 |
+| 빌드 | CMake + Ninja, 빌드 폴더 `server/build` |
+| 네트워크 | Asio (standalone, Boost 없이) — 아직 미도입 |
+| 직렬화 | Protobuf — 아직 미도입 |
+| OS | Linux (개발은 WSL2 Ubuntu) |
+
+패키지 설치(apt)는 sudo가 필요하므로 사용자가 직접 한다. 필요한 패키지와 명령어만 안내한다.
+
+## 빌드 / 실행
+
+레포 최상위(`~/boardgame`)에서:
+
+```bash
+cmake -S server -B server/build -G Ninja -DCMAKE_CXX_COMPILER=clang++
+cmake --build server/build
+./server/build/math-game
+```
+
+VS Code에서는 CMake Tools가 `.vscode/settings.json` 설정대로 `server/`를 사용한다.
+
+## 코드 규칙
+
+- 포맷: `server/.clang-format` (LLVM 기반, 들여쓰기 4, 줄 길이 100). 수정한 파일은 clang-format 적용.
+- 경고: `-Wall -Wextra -Wpedantic` 경고 0개 유지.
+- 소스는 `server/src/` 아래에 둔다. 새 .cpp를 추가하면 CMakeLists.txt에도 추가.
+- 출력은 `std::print` / `std::println` 사용.
+
+## Protobuf (도입 시)
+
+- `.proto` 원본은 레포 최상위 `proto/` 에만 둔다. server/ 안에 복사하지 않는다.
+- C++ 코드는 CMake가 빌드 때 생성한다 (`protobuf_generate`). 생성물은 `server/build/` 안에 생기며 커밋하지 않는다.
+- protoc / libprotobuf 버전은 클라이언트의 protoc / Google.Protobuf와 메이저 버전을 맞춘다.
+- `.proto`를 바꾸면 shared/PROTOCOL.md 변경 이력을 갱신하고 바로 push (클라이언트가 C# 코드를 다시 생성해야 함).

@@ -11,18 +11,33 @@
 
 | 항목 | 값 |
 |---|---|
-| 전송 방식 | TBD (TCP / WebSocket / UDP) |
+| 전송 방식 | TCP |
 | 포트 | TBD |
-| 바이트 순서 | TBD (예: Little Endian) |
+| 바이트 순서 | TBD (헤더 결정 시 함께 결정) |
 | 문자열 인코딩 | UTF-8 |
-| 직렬화 방식 | TBD (바이너리 / JSON / Protobuf) |
+| 직렬화 방식 | Protobuf (`proto/*.proto`) |
 
 ## 2. 패킷 헤더
 
-| 필드 | 타입 | 크기(byte) | 설명 |
-|---|---|---|---|
-| size | uint16 | 2 | 헤더를 포함한 전체 패킷 크기 |
-| id | uint16 | 2 | 패킷 ID (3장 참고) |
+**미정.** 결정 전까지 어느 쪽도 헤더 구현을 확정하지 않는다.
+
+검토 중인 후보:
+
+| 후보 | 구조 | 비고 |
+|---|---|---|
+| A | `[uint32 bodyLen][uint16 packetId][body]` | 본문 최대 4GB, 헤더 6byte |
+| B | `[uint16 size(헤더 포함 전체)][uint16 packetId][body]` | 패킷 최대 64KB, 헤더 4byte |
+
+## 2-1. Protobuf 코드 생성
+
+| | 서버 (C++) | 클라이언트 (C#) |
+|---|---|---|
+| 원본 | `proto/*.proto` | `proto/*.proto` |
+| 생성 방법 | CMake 빌드 시 자동 생성 | `client/Tools/gen_proto.ps1` 수동 실행 |
+| 생성 위치 | `server/build/` (커밋 안 함) | `client/Assets/Scripts/Protocol/Generated/` (커밋함) |
+
+- `.proto`를 바꾸면 이 문서 변경 이력에 기록하고 바로 push한다. 클라이언트는 pull 후 C# 코드를 다시 생성한다.
+- 양쪽 protoc / 런타임(libprotobuf, Google.Protobuf) 메이저 버전을 맞춘다.
 
 ## 3. 패킷 ID 목록
 
@@ -56,5 +71,6 @@
 
 | 날짜 | 변경 내용 | 영향 받는 쪽 |
 |---|---|---|
+| 2026-12-08 | 전송 방식 TCP, 직렬화 Protobuf 확정 (README 기준과 일치). 패킷 헤더는 미정으로 변경하고 후보 A/B 기록. Protobuf 코드 생성 방식(2-1장) 추가 | 서버, 클라이언트 |
 | 2026-12-08 | 모노레포(boardgame)로 이전, 문서 위치 `shared/PROTOCOL.md`로 통일. 프로토콜 내용 변경 없음 | - |
 | 2026-12-06 | 문서 생성 (틀만 작성, 패킷 정의 없음) | - |

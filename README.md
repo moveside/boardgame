@@ -21,25 +21,36 @@
 ### 서버
 | 항목 | 내용 |
 |---|---|
-| 언어 | C++20 |
+| 언어 | C++23 |
 | OS | Linux (Ubuntu, 개발은 WSL2) |
 | 네트워크 | Asio (standalone) |
-| 빌드 | CMake + Ninja, GCC |
-| 디버거 | GDB |
-| 에디터 | VSCode (Remote - WSL) + C/C++, CMake Tools 확장 |
+| 빌드 | CMake + Ninja, Clang 21 (GCC 15 호환 유지) |
+| 디버거 | GDB / LLDB |
+| 에디터 | VSCode (Remote - WSL) + clangd, CMake Tools 확장 |
 
 ### 통신
 | 항목 | 내용 |
 |---|---|
 | 프로토콜 | TCP |
-| 패킷 구조 | `[uint32 bodyLen][uint16 packetId][body]` (little-endian) |
-| 직렬화 | Protobuf (`.proto` 하나로 C++ / C# 코드 생성) |
+| 패킷 구조 | 미정 ([shared/PROTOCOL.md](shared/PROTOCOL.md)에서 결정) |
+| 직렬화 | Protobuf (`proto/*.proto` 하나로 C++ / C# 코드 생성) |
+
+> 통신 규약의 기준 문서는 [shared/PROTOCOL.md](shared/PROTOCOL.md)이다. 이 표와 다르면 PROTOCOL.md를 따른다.
 
 ### 공통
 | 항목 | 내용 |
 |---|---|
 | 개발 PC | Windows 11 + WSL2 (Ubuntu) |
-| 버전 관리 | Git, GitHub |
+| 버전 관리 | Git, GitHub (모노레포) |
+
+### 저장소 구조
+| 폴더 | 내용 |
+|---|---|
+| `server/` | C++ 서버 |
+| `client/` | Unity 클라이언트 |
+| `shared/` | 공유 문서 (PROTOCOL.md) |
+| `proto/` | Protobuf 정의 (서버는 빌드 시 생성, 클라이언트는 생성한 C# 코드를 커밋) |
+| `docs/games/` | 게임별 규칙 문서 |
 
 ---
 
