@@ -1,0 +1,8 @@
+{
+    // CMakeLists.txt가 server/ 아래에 있으므로 CMake Tools에 위치를 알려준다
+    "cmake.sourceDirectory": "${workspaceFolder}/server",
+    "cmake.buildDirectory": "${workspaceFolder}/server/build",
+    "cmake.generator": "Ninja",
+    // clangd가 server/build/compile_commands.json을 사용하도록
+    "clangd.arguments": ["--compile-commands-dir=${workspaceFolder}/server/build"]
+}
