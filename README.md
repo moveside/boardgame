@@ -32,7 +32,8 @@
 | 항목 | 내용 |
 |---|---|
 | 프로토콜 | TCP |
-| 패킷 구조 | 미정 ([shared/PROTOCOL.md](shared/PROTOCOL.md)에서 결정) |
+| 포트 | 18010 |
+| 패킷 구조 | `[uint32 bodyLen][uint16 packetId][body]` ([shared/PROTOCOL.md](shared/PROTOCOL.md) 2장) |
 | 직렬화 | Protobuf (`proto/*.proto` 하나로 C++ / C# 코드 생성) |
 
 > 통신 규약의 기준 문서는 [shared/PROTOCOL.md](shared/PROTOCOL.md)이다. 이 표와 다르면 PROTOCOL.md를 따른다.
