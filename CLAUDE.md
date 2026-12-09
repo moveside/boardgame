@@ -60,5 +60,6 @@
   feat(proto): 로비 채팅 메시지 추가
   build(server): CMake에 protobuf_generate 추가
   ```
-- commit은 해도 되지만 **push는 사용자에게 확인받고** 한다.
+- commit 전에 **커밋 메시지(요약 + 본문 전체)를 사용자에게 보여주고 확인받은 뒤** commit 한다.
+- push도 **사용자에게 확인받고** 한다.
 - 빌드 산출물, Unity Library/Temp 등은 커밋하지 않는다 (.gitignore 참고).
