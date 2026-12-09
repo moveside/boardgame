@@ -8,8 +8,8 @@
 | 컴파일러 | Clang 21 (기본). GCC 15에서도 빌드되도록 유지 |
 | 표준 라이브러리 | libstdc++ 15 |
 | 빌드 | CMake + Ninja, 빌드 폴더 `server/build` |
-| 네트워크 | Asio (standalone, Boost 없이) — 아직 미도입 |
-| 직렬화 | Protobuf — 아직 미도입 |
+| 네트워크 | Asio 1.30 (standalone, 헤더 전용, `libasio-dev`) |
+| 직렬화 | Protobuf 3.21 (`libprotobuf-dev`, `protobuf-compiler`). 클라이언트는 protoc 21.12 / Google.Protobuf 3.21.12 |
 | OS | Linux (개발은 WSL2 Ubuntu) |
 
 패키지 설치(apt)는 sudo가 필요하므로 사용자가 직접 한다. 필요한 패키지와 명령어만 안내한다.
@@ -21,7 +21,7 @@
 ```bash
 cmake -S server -B server/build -G Ninja -DCMAKE_CXX_COMPILER=clang++
 cmake --build server/build
-./server/build/math-game
+./server/build/boardgame-server
 ```
 
 VS Code에서는 CMake Tools가 `.vscode/settings.json` 설정대로 `server/`를 사용한다.
@@ -33,7 +33,7 @@ VS Code에서는 CMake Tools가 `.vscode/settings.json` 설정대로 `server/`�
 - 소스는 `server/src/` 아래에 둔다. 새 .cpp를 추가하면 CMakeLists.txt에도 추가.
 - 출력은 `std::print` / `std::println` 사용.
 
-## Protobuf (도입 시)
+## Protobuf
 
 - `.proto` 원본은 레포 최상위 `proto/` 에만 둔다. server/ 안에 복사하지 않는다.
 - C++ 코드는 CMake가 빌드 때 생성한다 (`protobuf_generate`). 생성물은 `server/build/` 안에 생기며 커밋하지 않는다.
