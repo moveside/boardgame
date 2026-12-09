@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package boardgame;
+
+option csharp_namespace = "Boardgame.Protocol";
+
+import "common.proto";
+
+// 닉네임으로 입장 요청 (C→S)
+message LoginReq {
+  string nickname = 1;
+}
+
+// 입장 결과 (S→C)
+message LoginRes {
+  ErrorCode result = 1;
+}

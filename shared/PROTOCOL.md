@@ -53,6 +53,14 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 | 생성 방법 | CMake 빌드 시 자동 생성 | `client/Tools/gen_proto.ps1` 수동 실행 |
 | 생성 위치 | `server/build/` (커밋 안 함) | `client/Assets/Scripts/Protocol/Generated/` (커밋함) |
 
+`.proto` 파일 구성:
+
+| 파일 | 내용 |
+|---|---|
+| `proto/common.proto` | `PacketId`(3장), `ErrorCode`(5장) 등 여러 영역이 함께 쓰는 정의 |
+| `proto/<영역>.proto` | 영역별 메시지 (예: `login.proto`) |
+
+- 모든 파일은 `syntax = "proto3"`, `package boardgame`, `option csharp_namespace = "Boardgame.Protocol"`을 쓴다.
 - `.proto`를 바꾸면 이 문서 변경 이력에 기록하고 바로 push한다. 클라이언트는 pull 후 C# 코드를 다시 생성한다.
 - 양쪽 protoc / 런타임(libprotobuf, Google.Protobuf) 메이저 버전을 맞춘다.
 
@@ -88,25 +96,44 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 
 | ID | 이름 | 방향 | 설명 |
 |---|---|---|---|
-| | | | |
+| 0x0001 | LoginReq | C→S | 닉네임으로 입장 요청 |
+| 0x0002 | LoginRes | S→C | 입장 결과 |
 
 ## 4. 패킷 상세
 
-패킷마다 아래 형식으로 추가한다.
+패킷마다 `### 이름 — ID, 방향` 제목 아래 필드 표와 처리 내용을 추가한다.
 
-### (예시) LoginReq — ID 0x0001, C→S
+### LoginReq — ID 0x0001, C→S (`login.proto`)
 
 | 필드 | 타입 | 설명 |
 |---|---|---|
-| | | |
+| nickname | string | 입장할 닉네임. 규칙은 README "닉네임 입력" 참고 |
 
 응답: LoginRes
+
+서버 처리 순서:
+
+1. 이미 로그인한 연결이면 `ALREADY_LOGGED_IN`
+2. 닉네임 규칙 위반이면 `NICKNAME_INVALID`
+3. 접속 중인 닉네임과 같으면 `NICKNAME_DUPLICATE` (영문 대소문자 구분)
+4. 모두 통과하면 `NONE`으로 응답하고 로그인 상태가 된다
+
+### LoginRes — ID 0x0002, S→C (`login.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| result | ErrorCode | `NONE`이면 입장 성공. 실패해도 연결은 유지되며 다시 LoginReq를 보낼 수 있다 |
 
 ## 5. 에러 코드
 
 | 코드 | 이름 | 설명 |
 |---|---|---|
-| 0 | OK | 성공 |
+| 0 | NONE | 성공 (에러 없음) |
+| 1 | NICKNAME_INVALID | 닉네임 규칙 위반 |
+| 2 | NICKNAME_DUPLICATE | 접속 중인 닉네임과 중복 |
+| 3 | ALREADY_LOGGED_IN | 이미 로그인한 연결에서 다시 LoginReq를 보냄 |
+
+`.proto`에서는 `ERROR_CODE_` 접두사를 붙인다 (예: `ERROR_CODE_NICKNAME_INVALID`).
 
 ## 변경 이력
 
@@ -114,6 +141,7 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 
 | 날짜 | 변경 내용 | 영향 받는 쪽 |
 |---|---|---|
+| 2026-12-09 | 첫 `.proto` 추가 (`common.proto`, `login.proto`): LoginReq/LoginRes, PacketId, ErrorCode. 에러 코드 0번 이름을 `OK`에서 `NONE`으로 변경 | 서버, 클라이언트 |
 | 2026-12-09 | 패킷 이름 규칙을 `C_`/`S_` 접두사에서 `영역+동작+Req/Res/Ntf`(PascalCase)로 변경. 패킷 ID는 `.proto`의 `PacketId` enum으로 정의, enum 값 이름 규칙(enum 이름 접두사) 추가 | 서버, 클라이언트 |
 | 2026-12-09 | 패킷 헤더 A안 확정 (`[uint32 bodyLen][uint16 packetId][body]`, 리틀엔디언, 본문 최대 64KB). 포트 18010 확정. 수신 처리 규칙, 패킷 ID 규칙/대역, 암호화 방침(현재 없음) 추가 | 서버, 클라이언트 |
 | 2026-12-08 | 전송 방식 TCP, 직렬화 Protobuf 확정 (README 기준과 일치). 패킷 헤더는 미정으로 변경하고 후보 A/B 기록. Protobuf 코드 생성 방식(2-1장) 추가 | 서버, 클라이언트 |
