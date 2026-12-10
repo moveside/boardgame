@@ -18,7 +18,11 @@ set(PROTO_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../proto)
 file(GLOB PROTO_FILES CONFIGURE_DEPENDS ${PROTO_DIR}/*.proto)
 
 # ===== 서버 실행 파일 =====
-add_executable(boardgame-server src/main.cpp)
+add_executable(boardgame-server
+    src/main.cpp
+    src/server.cpp
+    src/session.cpp
+)
 target_compile_options(boardgame-server PRIVATE -Wall -Wextra -Wpedantic)
 target_include_directories(boardgame-server SYSTEM PRIVATE ${ASIO_INCLUDE_DIR})
 target_link_libraries(boardgame-server PRIVATE Threads::Threads protobuf::libprotobuf)
