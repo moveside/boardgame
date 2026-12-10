@@ -20,6 +20,7 @@ file(GLOB PROTO_FILES CONFIGURE_DEPENDS ${PROTO_DIR}/*.proto)
 # ===== 서버 실행 파일 =====
 add_executable(boardgame-server
     src/main.cpp
+    src/nickname.cpp
     src/packet.cpp
     src/packet_dispatcher.cpp
     src/server.cpp

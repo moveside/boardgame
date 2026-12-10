@@ -1,5 +1,7 @@
 #include "server.h"
 
+#include "nickname.h"
+
 #include <cstddef>
 #include <print>
 #include <span>
@@ -45,8 +47,19 @@ asio::awaitable<void> Server::acceptLoop() {
 }
 
 void Server::removeSession(std::uint64_t id) {
-    sessions_.erase(id);
-    std::println("[세션 {}] 정리 완료 (접속 중 {}명)", id, sessions_.size());
+    if (const auto it = sessions_.find(id); it != sessions_.end()) {
+        // 로그인했던 세션이면 닉네임을 풀어서 다른 사람이 쓸 수 있게 한다.
+        const Session &session = *it->second;
+        if (session.isLoggedIn()) {
+            const auto nick = nicknames_.find(session.nickname());
+            if (nick != nicknames_.end() && nick->second == id) {
+                nicknames_.erase(nick);
+            }
+        }
+        sessions_.erase(it);
+    }
+    std::println("[세션 {}] 정리 완료 (접속 중 {}명, 로그인 {}명)", id, sessions_.size(),
+                 nicknames_.size());
 }
 
 // ===== 패킷 처리 =====
@@ -58,7 +71,35 @@ void Server::registerHandlers() {
         [this](Session &session, const boardgame::LoginReq &req) { handleLoginReq(session, req); });
 }
 
-// 3단계: 닉네임만 로그로 남긴다. 4단계에서 로그인 처리(검사 + LoginRes 응답)로 바꾼다.
+// 판정 결과를 LoginRes로 보낸다. 실패해도 연결은 유지된다 (다시 LoginReq 가능).
 void Server::handleLoginReq(Session &session, const boardgame::LoginReq &req) {
-    std::println("[세션 {}] LoginReq 수신: nickname={}", session.id(), req.nickname());
+    const auto result = checkLogin(session, req.nickname());
+
+    if (result == boardgame::ERROR_CODE_NONE) {
+        session.setNickname(req.nickname());
+        nicknames_.emplace(req.nickname(), session.id());
+        std::println("[세션 {}] 로그인 성공: nickname={:?} (로그인 {}명)", session.id(),
+                     req.nickname(), nicknames_.size());
+    } else {
+        std::println("[세션 {}] 로그인 실패: nickname={:?}, result={}", session.id(),
+                     req.nickname(), boardgame::ErrorCode_Name(result));
+    }
+
+    boardgame::LoginRes res;
+    res.set_result(result);
+    session.send(boardgame::PACKET_ID_LOGIN_RES, res);
+}
+
+// PROTOCOL.md 4장 LoginReq "서버 처리 순서"대로 판정한다.
+boardgame::ErrorCode Server::checkLogin(const Session &session, const std::string &nickname) const {
+    if (session.isLoggedIn()) {
+        return boardgame::ERROR_CODE_ALREADY_LOGGED_IN;
+    }
+    if (!isValidNickname(nickname)) {
+        return boardgame::ERROR_CODE_NICKNAME_INVALID;
+    }
+    if (nicknames_.contains(nickname)) { // 바이트 그대로 비교 (대소문자 구분)
+        return boardgame::ERROR_CODE_NICKNAME_DUPLICATE;
+    }
+    return boardgame::ERROR_CODE_NONE;
 }

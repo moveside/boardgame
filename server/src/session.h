@@ -12,7 +12,9 @@
 #include <functional>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // 클라이언트 연결 하나. 소켓을 소유하고 패킷 단위로 주고받는다.
@@ -38,11 +40,17 @@ class Session : public std::enable_shared_from_this<Session> {
 
     std::uint64_t id() const { return id_; }
 
+    // 로그인한 닉네임. 빈 문자열이면 로그인 전이다 (닉네임은 최소 2글자라 비어 있을 수 없다).
+    bool isLoggedIn() const { return !nickname_.empty(); }
+    const std::string &nickname() const { return nickname_; }
+    void setNickname(std::string nickname) { nickname_ = std::move(nickname); }
+
   private:
     asio::awaitable<void> readLoop();
     asio::awaitable<void> writeLoop();
 
     std::uint64_t id_;
+    std::string nickname_;
     asio::ip::tcp::socket socket_;
     PacketHandler onPacket_;
     CloseHandler onClose_;
