@@ -10,7 +10,7 @@
 | client/ | Unity 6 클라이언트 | Windows clone `E:\boardgame` |
 | shared/ | 양쪽 공유 문서 (PROTOCOL.md) | 양쪽 |
 | proto/ | 양쪽 공유 Protobuf 정의 (`.proto` 원본만) | 양쪽 |
-| docs/games/ | 게임별 규칙 문서 (`게임이름.md`) | 양쪽 |
+| docs/ | 기획 상세 문서 (`screens.md`), 게임별 규칙 (`games/게임이름.md`) | 양쪽 |
 
 세부 규칙은 server/CLAUDE.md, client/CLAUDE.md 참고.
 
