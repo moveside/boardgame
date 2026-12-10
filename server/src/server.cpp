@@ -30,10 +30,21 @@ asio::awaitable<void> Server::acceptLoop() {
         }
 
         auto session = std::make_shared<Session>(
-            id, std::move(socket), [this](std::uint64_t closedId) { removeSession(closedId); });
+            id, std::move(socket),
+            [this](Session &s, std::uint16_t packetId, std::span<const std::byte> body) {
+                handlePacket(s, packetId, body);
+            },
+            [this](std::uint64_t closedId) { removeSession(closedId); });
         sessions_.emplace(id, session);
         session->start();
     }
+}
+
+// 2단계: 받은 패킷을 로그로만 남긴다. 3단계에서 packetId별 분배로 바꾼다.
+void Server::handlePacket(Session &session, std::uint16_t packetId,
+                          std::span<const std::byte> body) {
+    std::println("[세션 {}] 패킷 수신: id=0x{:04X}, body={}byte", session.id(), packetId,
+                 body.size());
 }
 
 void Server::removeSession(std::uint64_t id) {

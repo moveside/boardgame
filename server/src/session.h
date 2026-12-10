@@ -1,34 +1,52 @@
 #pragma once
 
+#include "packet.h"
+
 #include <asio.hpp>
+#include <google/protobuf/message_lite.h>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
+#include <span>
+#include <string_view>
+#include <vector>
 
-// 클라이언트 연결 하나. 소켓을 소유하고 수신 루프를 돌린다.
-// 1단계: 받은 byte 수만 로그로 남긴다 (패킷 해석은 2단계).
+// 클라이언트 연결 하나. 소켓을 소유하고 패킷 단위로 주고받는다.
 class Session : public std::enable_shared_from_this<Session> {
   public:
+    // 패킷 하나를 다 받으면 호출된다. body는 콜백 안에서만 유효하다.
+    using PacketHandler = std::function<void(Session &session, std::uint16_t packetId,
+                                             std::span<const std::byte> body)>;
     // 연결이 끊겼을 때 한 번 호출된다. Server가 세션 목록에서 지우는 데 쓴다.
     using CloseHandler = std::function<void(std::uint64_t id)>;
 
-    Session(std::uint64_t id, asio::ip::tcp::socket socket, CloseHandler onClose);
+    Session(std::uint64_t id, asio::ip::tcp::socket socket, PacketHandler onPacket,
+            CloseHandler onClose);
 
     // shared_ptr로 만든 뒤에 호출해야 한다 (shared_from_this 사용).
     void start();
+
+    // 패킷을 송신 큐에 넣는다. 이미 닫힌 세션이면 무시한다.
+    void send(boardgame::PacketId id, const google::protobuf::MessageLite &msg);
 
     std::uint64_t id() const { return id_; }
 
   private:
     asio::awaitable<void> readLoop();
-    void close();
+    asio::awaitable<void> writeLoop();
+    void close(std::string_view reason);
 
     std::uint64_t id_;
     asio::ip::tcp::socket socket_;
+    PacketHandler onPacket_;
     CloseHandler onClose_;
-    std::array<std::byte, 4096> readBuffer_{};
+    std::array<std::byte, kHeaderSize> headerBuffer_{};
+    std::vector<std::byte> bodyBuffer_;
+    // front()는 async_write가 끝날 때까지 살아 있어야 하므로 writeLoop만 꺼낸다.
+    std::deque<std::vector<std::byte>> sendQueue_;
     bool closed_ = false;
 };
