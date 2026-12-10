@@ -18,6 +18,7 @@
 
 - 작업 경로가 `/home/yeob/boardgame` (WSL) → **서버 세션**
 - 작업 경로가 `E:\boardgame` 또는 `/mnt/e/boardgame` → **클라이언트 세션**
+- 그 외의 일 경우 -> **서버 세션**
 
 ## 규칙
 
