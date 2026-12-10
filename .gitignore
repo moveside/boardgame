@@ -10,6 +10,7 @@ desktop.ini
 
 # ===== server (C++ / CMake) =====
 server/build/
+server/build-gcc/
 server/.cache/
 server/compile_commands.json
 
