@@ -29,14 +29,7 @@
 | 에디터 | VSCode (Remote - WSL) + clangd, CMake Tools 확장 |
 
 ### 통신
-| 항목 | 내용 |
-|---|---|
-| 프로토콜 | TCP |
-| 포트 | 18010 |
-| 패킷 구조 | `[uint32 bodyLen][uint16 packetId][body]` ([shared/PROTOCOL.md](shared/PROTOCOL.md) 2장) |
-| 직렬화 | Protobuf (`proto/*.proto` 하나로 C++ / C# 코드 생성) |
-
-> 통신 규약의 기준 문서는 [shared/PROTOCOL.md](shared/PROTOCOL.md)이다. 이 표와 다르면 PROTOCOL.md를 따른다.
+TCP + Protobuf. 포트, 패킷 구조 등 통신 규약은 [shared/PROTOCOL.md](shared/PROTOCOL.md)를 따른다.
 
 ### 공통
 | 항목 | 내용 |
@@ -75,9 +68,13 @@
 
 ---
 
-## 화면 구성
+## 문서
 
-화면별 상세 동작과 규칙(닉네임 규칙 등)은 [docs/screens.md](docs/screens.md) 참고.
+| 문서 | 내용 |
+|---|---|
+| [shared/PROTOCOL.md](shared/PROTOCOL.md) | 통신 규약 (패킷 구조, 패킷 목록, 변경 이력) |
+| [docs/screens.md](docs/screens.md) | 화면 구성, 닉네임 규칙 |
+| [docs/games/](docs/games/) | 게임별 규칙 |
 
 ---
 
@@ -91,7 +88,9 @@
 | 로비 | 방 참가 | 예정 |
 | 로비 | 로비 채팅 | 예정 |
 | 방 | 방 채팅 | 예정 |
+| 방 | 방 나가기 (로비로 복귀) | 예정 |
 | 방 | 게임 시작 / 종료 | 예정 |
+| 방 | 결과 화면 (방 / 로비로 복귀) | 예정 |
 | 게임 | 게임 종류 추가 구조 | 예정 |
 
 ---
@@ -100,7 +99,7 @@
 
 | 게임 | 설명 | 상태 |
 |---|---|---|
-| 포인트오목(데블스플랜3) | 심리전의 오목으로 오목을 먼저 만드는사람이 승리 | - |
+| 포인트오목(데블스플랜3) | 심리전의 오목으로 오목을 먼저 만드는 사람이 승리 | 예정 |
 
 > 새 게임을 추가할 때마다 이 표에 추가하고, 게임별 규칙은 `docs/games/게임이름.md`에 따로 정리한다.
 
@@ -108,7 +107,6 @@
 
 ## 미정 사항
 
-- 첫 번째로 만들 게임
 - 방 목록 표시 정보 (방 제목, 게임 종류, 인원 등)
 - 게임 종료 후 같은 방에서 재대결 가능 여부
 - 게임 중 상대가 나갔을 때 처리
