@@ -107,7 +107,7 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 
 | 필드 | 타입 | 설명 |
 |---|---|---|
-| nickname | string | 입장할 닉네임. 규칙은 README "닉네임 입력" 참고 |
+| nickname | string | 입장할 닉네임. 규칙은 docs/screens.md "닉네임 입력" 참고 |
 
 응답: LoginRes
 
@@ -141,6 +141,7 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 
 | 날짜 | 변경 내용 | 영향 받는 쪽 |
 |---|---|---|
+| 2026-12-10 | 닉네임 규칙 참조 위치를 README에서 docs/screens.md로 수정 (common.proto 주석 포함). 프로토콜 변경 없음 | 클라이언트 (C# 재생성 시 주석만 변경) |
 | 2026-12-09 | 첫 `.proto` 추가 (`common.proto`, `login.proto`): LoginReq/LoginRes, PacketId, ErrorCode. 에러 코드 0번 이름을 `OK`에서 `NONE`으로 변경 | 서버, 클라이언트 |
 | 2026-12-09 | 패킷 이름 규칙을 `C_`/`S_` 접두사에서 `영역+동작+Req/Res/Ntf`(PascalCase)로 변경. 패킷 ID는 `.proto`의 `PacketId` enum으로 정의, enum 값 이름 규칙(enum 이름 접두사) 추가 | 서버, 클라이언트 |
 | 2026-12-09 | 패킷 헤더 A안 확정 (`[uint32 bodyLen][uint16 packetId][body]`, 리틀엔디언, 본문 최대 64KB). 포트 18010 확정. 수신 처리 규칙, 패킷 ID 규칙/대역, 암호화 방침(현재 없음) 추가 | 서버, 클라이언트 |

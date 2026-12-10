@@ -14,7 +14,7 @@ enum PacketId {
 // 에러 코드. PROTOCOL.md 5장과 항상 일치시킨다.
 enum ErrorCode {
   ERROR_CODE_NONE = 0;                // 성공 (에러 없음)
-  ERROR_CODE_NICKNAME_INVALID = 1;    // 닉네임 규칙 위반 (README 닉네임 규칙)
+  ERROR_CODE_NICKNAME_INVALID = 1;    // 닉네임 규칙 위반 (docs/screens.md 닉네임 규칙)
   ERROR_CODE_NICKNAME_DUPLICATE = 2;  // 접속 중인 닉네임과 중복
   ERROR_CODE_ALREADY_LOGGED_IN = 3;   // 이미 로그인한 연결에서 다시 LoginReq
 }
