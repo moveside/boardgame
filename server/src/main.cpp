@@ -8,9 +8,7 @@
 #include <exception>
 #include <print>
 
-
 constexpr std::uint16_t kPort = 18010;
-
 
 int main() {
     try {

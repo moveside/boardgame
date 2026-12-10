@@ -1,13 +1,13 @@
 #pragma once
 
+#include "login.pb.h"
+#include "packet_dispatcher.h"
 #include "session.h"
 
 #include <asio.hpp>
 
-#include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <span>
 #include <unordered_map>
 
 // 포트에서 접속을 받아 연결마다 Session을 만들고 목록으로 관리한다.
@@ -20,10 +20,14 @@ class Server {
 
   private:
     asio::awaitable<void> acceptLoop();
-    void handlePacket(Session &session, std::uint16_t packetId, std::span<const std::byte> body);
     void removeSession(std::uint64_t id);
 
+    // ===== 패킷 처리 =====
+    void registerHandlers();
+    void handleLoginReq(Session &session, const boardgame::LoginReq &req);
+
     asio::ip::tcp::acceptor acceptor_;
+    PacketDispatcher dispatcher_;
     std::unordered_map<std::uint64_t, std::shared_ptr<Session>> sessions_;
     std::uint64_t nextSessionId_ = 1;
 };

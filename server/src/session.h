@@ -33,12 +33,14 @@ class Session : public std::enable_shared_from_this<Session> {
     // 패킷을 송신 큐에 넣는다. 이미 닫힌 세션이면 무시한다.
     void send(boardgame::PacketId id, const google::protobuf::MessageLite &msg);
 
+    // 소켓을 닫고 CloseHandler를 부른다. 이미 닫혔으면 아무것도 하지 않는다.
+    void close(std::string_view reason);
+
     std::uint64_t id() const { return id_; }
 
   private:
     asio::awaitable<void> readLoop();
     asio::awaitable<void> writeLoop();
-    void close(std::string_view reason);
 
     std::uint64_t id_;
     asio::ip::tcp::socket socket_;

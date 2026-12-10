@@ -21,6 +21,7 @@ file(GLOB PROTO_FILES CONFIGURE_DEPENDS ${PROTO_DIR}/*.proto)
 add_executable(boardgame-server
     src/main.cpp
     src/packet.cpp
+    src/packet_dispatcher.cpp
     src/server.cpp
     src/session.cpp
 )
