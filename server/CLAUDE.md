@@ -24,6 +24,12 @@ cmake --build server/build
 ./server/build/boardgame-server
 ```
 
+빌드와 실행을 한 번에 하려면 (어느 폴더에서든, 종료는 Ctrl+C):
+
+```bash
+./server/tools/run_server.sh
+```
+
 VS Code에서는 CMake Tools가 `.vscode/settings.json` 설정대로 `server/`를 사용한다.
 
 GCC 15 빌드 확인 (빌드 폴더 `server/build-gcc`, 커밋하지 않음):
