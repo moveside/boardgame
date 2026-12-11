@@ -1,12 +1,15 @@
 #pragma once
 
+#include "lobby.pb.h"
 #include "login.pb.h"
 #include "packet_dispatcher.h"
+#include "room.h"
 #include "session.h"
 
 #include <asio.hpp>
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -27,6 +30,15 @@ class Server {
     void registerHandlers();
     void handleLoginReq(Session &session, const boardgame::LoginReq &req);
     boardgame::ErrorCode checkLogin(const Session &session, const std::string &nickname) const;
+    void handleRoomListReq(Session &session, const boardgame::RoomListReq &req);
+    void handleRoomCreateReq(Session &session, const boardgame::RoomCreateReq &req);
+    boardgame::ErrorCode checkRoomCreate(const Session &session,
+                                         const boardgame::RoomCreateReq &req) const;
+
+    // ===== 방 =====
+    void fillRoomInfo(const Room &room, boardgame::RoomInfo &info) const;
+    // 세션을 방에서 뺀다. 방장이면 방을 없애고 남은 사람은 로비로 돌린다. 방에 없으면 무시한다.
+    void leaveRoom(Session &session);
 
     asio::ip::tcp::acceptor acceptor_;
     PacketDispatcher dispatcher_;
@@ -34,4 +46,7 @@ class Server {
     // 로그인 중인 닉네임 → 세션 id. 중복 검사에 쓰고, 연결이 끊기면 지운다.
     std::unordered_map<std::string, std::uint64_t> nicknames_;
     std::uint64_t nextSessionId_ = 1;
+    // 방 번호 → 방. 번호 순으로 정렬되어 있어 목록은 거꾸로 돌면 최근 방부터 나온다.
+    std::map<std::uint32_t, Room> rooms_;
+    std::uint32_t nextRoomId_ = 1;
 };

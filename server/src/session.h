@@ -45,12 +45,18 @@ class Session : public std::enable_shared_from_this<Session> {
     const std::string &nickname() const { return nickname_; }
     void setNickname(std::string nickname) { nickname_ = std::move(nickname); }
 
+    // 들어가 있는 방 번호. 0이면 로비에 있다 (방 번호는 1부터 매긴다).
+    bool isInRoom() const { return roomId_ != 0; }
+    std::uint32_t roomId() const { return roomId_; }
+    void setRoomId(std::uint32_t roomId) { roomId_ = roomId; }
+
   private:
     asio::awaitable<void> readLoop();
     asio::awaitable<void> writeLoop();
 
     std::uint64_t id_;
     std::string nickname_;
+    std::uint32_t roomId_ = 0;
     asio::ip::tcp::socket socket_;
     PacketHandler onPacket_;
     CloseHandler onClose_;

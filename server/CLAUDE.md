@@ -44,10 +44,11 @@ cmake --build server/build-gcc
 서버를 실행해 둔 상태에서 레포 최상위에서:
 
 ```bash
-python3 server/tools/test_client.py framing dispatch login
+python3 server/tools/test_client.py framing dispatch login room
 ```
 
-- 묶음: `framing`(패킷 경계, 크기 제한), `dispatch`(packetId 분배, 파싱 실패), `login`(로그인, 닉네임 규칙). 하나만 골라 실행해도 된다.
+- 묶음: `framing`(패킷 경계, 크기 제한), `dispatch`(packetId 분배, 파싱 실패), `login`(로그인, 닉네임 규칙),
+  `room`(방 목록, 방 만들기, 방 제목 규칙). 하나만 골라 실행해도 된다.
 - 결과 코드와 연결 유지/끊김은 클라이언트가 PASS/FAIL로 판정한다. 서버가 어떻게 해석했는지는 출력된 "서버 로그 기대값"과 서버 로그를 비교한다.
 - Python 3.10 이상, 표준 라이브러리만 쓴다. 패킷을 `.proto` 없이 직접 인코딩하므로 `.proto`를 바꾸면 테스트 클라이언트도 손으로 고친다.
 - 패킷이나 처리 규칙을 추가·변경하면 시나리오도 함께 추가·수정한다.

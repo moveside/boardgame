@@ -23,8 +23,10 @@ add_executable(boardgame-server
     src/nickname.cpp
     src/packet.cpp
     src/packet_dispatcher.cpp
+    src/room.cpp
     src/server.cpp
     src/session.cpp
+    src/utf8.cpp
 )
 target_compile_options(boardgame-server PRIVATE -Wall -Wextra -Wpedantic)
 target_include_directories(boardgame-server SYSTEM PRIVATE ${ASIO_INCLUDE_DIR})
