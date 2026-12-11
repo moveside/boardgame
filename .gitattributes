@@ -33,3 +33,7 @@
 *.so   binary
 *.exe  binary
 *.zip  binary
+
+# GitHub 언어 통계에서 제외
+client/Assets/TextMesh?Pro/** linguist-vendored
+client/Assets/Scripts/Protocol/Generated/** linguist-generated
