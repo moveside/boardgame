@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package boardgame;
+
+option csharp_namespace = "Boardgame.Protocol";
+
+import "common.proto";
+
+// 방 상태
+enum RoomState {
+  ROOM_STATE_NONE = 0;
+  ROOM_STATE_WAITING = 1;  // 대기 중
+  ROOM_STATE_PLAYING = 2;  // 게임 중
+}
+
+// 방 정보. 방 목록 한 줄, 방 만들기 결과에 쓴다.
+message RoomInfo {
+  uint32 room_id = 1;        // 서버가 1부터 매긴다. 서버가 켜져 있는 동안 다시 쓰지 않는다
+  string title = 2;          // 방 제목 (docs/screens.md 방 제목 규칙)
+  GameType game_type = 3;
+  string host_nickname = 4;  // 방장 닉네임
+  uint32 player_count = 5;   // 지금 방에 있는 인원 (방장 포함)
+  uint32 max_players = 6;    // 최대 인원. 게임 종류로 정해진다
+  RoomState state = 7;
+}
+
+// 방 목록 요청 (C→S). 로비에 들어올 때, 새로고침 버튼을 누를 때 보낸다.
+message RoomListReq {}
+
+// 방 목록 (S→C)
+message RoomListRes {
+  ErrorCode result = 1;
+  repeated RoomInfo rooms = 2;  // 최근에 만든 방이 앞. result가 NONE이 아니면 비어 있다
+}
+
+// 방 만들기 요청 (C→S)
+message RoomCreateReq {
+  string title = 1;
+  GameType game_type = 2;
+}
+
+// 방 만들기 결과 (S→C)
+message RoomCreateRes {
+  ErrorCode result = 1;
+  RoomInfo room = 2;  // 만든 방. result가 NONE일 때만 채운다
+}

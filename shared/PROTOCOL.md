@@ -57,8 +57,8 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 
 | 파일 | 내용 |
 |---|---|
-| `proto/common.proto` | `PacketId`(3장), `ErrorCode`(5장) 등 여러 영역이 함께 쓰는 정의 |
-| `proto/<영역>.proto` | 영역별 메시지 (예: `login.proto`) |
+| `proto/common.proto` | `PacketId`(3장), `ErrorCode`(5장), `GameType`(6장) 등 여러 영역이 함께 쓰는 정의 |
+| `proto/<영역>.proto` | 영역별 메시지 (예: `login.proto`, `lobby.proto`) |
 
 - 모든 파일은 `syntax = "proto3"`, `package boardgame`, `option csharp_namespace = "Boardgame.Protocol"`을 쓴다.
 - `.proto`를 바꾸면 이 문서 변경 이력에 기록하고 바로 push한다. 클라이언트는 pull 후 C# 코드를 다시 생성한다.
@@ -98,10 +98,20 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 |---|---|---|---|
 | 0x0001 | LoginReq | C→S | 닉네임으로 입장 요청 |
 | 0x0002 | LoginRes | S→C | 입장 결과 |
+| 0x0101 | RoomListReq | C→S | 방 목록 요청 |
+| 0x0102 | RoomListRes | S→C | 방 목록 |
+| 0x0103 | RoomCreateReq | C→S | 방 만들기 요청 |
+| 0x0104 | RoomCreateRes | S→C | 방 만들기 결과 |
 
 ## 4. 패킷 상세
 
 패킷마다 `### 이름 — ID, 방향` 제목 아래 필드 표와 처리 내용을 추가한다.
+여러 패킷이 같이 쓰는 메시지는 `### 메시지 이름 (파일)` 제목으로 따로 적는다.
+
+공통 처리 규칙:
+
+- LoginReq 말고 모든 요청은 로그인한 연결에서만 처리한다.
+  로그인 전에 보내면 그 요청의 응답(Res)을 `result = NOT_LOGGED_IN`으로 보내고, 연결은 유지한다.
 
 ### LoginReq — ID 0x0001, C→S (`login.proto`)
 
@@ -124,16 +134,95 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 |---|---|---|
 | result | ErrorCode | `NONE`이면 입장 성공. 실패해도 연결은 유지되며 다시 LoginReq를 보낼 수 있다 |
 
+### RoomInfo (`lobby.proto`)
+
+방 하나의 정보. RoomListRes, RoomCreateRes에 쓴다.
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| room_id | uint32 | 방 번호. 서버가 1부터 매기고, 서버가 켜져 있는 동안 다시 쓰지 않는다 |
+| title | string | 방 제목. 규칙은 docs/screens.md "방 제목 규칙" 참고 |
+| game_type | GameType | 게임 종류 (6장) |
+| host_nickname | string | 방장 닉네임 |
+| player_count | uint32 | 지금 방에 있는 인원 (방장 포함) |
+| max_players | uint32 | 최대 인원. 게임 종류로 정해진다 (6장) |
+| state | RoomState | `WAITING`(대기 중), `PLAYING`(게임 중) |
+
+`RoomState` 값: `ROOM_STATE_NONE = 0`(쓰지 않음), `ROOM_STATE_WAITING = 1`, `ROOM_STATE_PLAYING = 2`
+
+방이 없어지는 경우:
+
+- 방장이 방을 나가거나 연결이 끊기면 방이 없어진다. (방 나가기, 남은 사람에게 보내는 알림은 이후 추가)
+
+### RoomListReq — ID 0x0101, C→S (`lobby.proto`)
+
+필드 없음. 로비에 들어올 때, 새로고침 버튼을 누를 때 보낸다.
+
+응답: RoomListRes
+
+서버 처리 순서:
+
+1. 로그인 전이면 `NOT_LOGGED_IN`
+2. 아니면 `NONE`으로 지금 있는 모든 방을 보낸다. 방 안에 있는 연결도 받을 수 있다
+
+### RoomListRes — ID 0x0102, S→C (`lobby.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| result | ErrorCode | `NONE`이면 성공 |
+| rooms | repeated RoomInfo | 방 목록. 최근에 만든 방(room_id가 큰 방)이 앞. `result`가 `NONE`이 아니면 비어 있다 |
+
+### RoomCreateReq — ID 0x0103, C→S (`lobby.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| title | string | 방 제목. 규칙은 docs/screens.md "방 제목 규칙" 참고 |
+| game_type | GameType | 플레이할 게임 종류 (6장) |
+
+응답: RoomCreateRes
+
+서버 처리 순서:
+
+1. 로그인 전이면 `NOT_LOGGED_IN`
+2. 이미 방에 있으면 `ALREADY_IN_ROOM`
+3. 방 제목 규칙 위반이면 `ROOM_TITLE_INVALID`
+4. `game_type`이 `NONE`이거나 6장에 없는 값이면 `GAME_TYPE_INVALID`
+5. 모두 통과하면 방을 만들고 `NONE`으로 응답한다. 요청한 연결이 방장으로 그 방에 들어간다
+
+### RoomCreateRes — ID 0x0104, S→C (`lobby.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| result | ErrorCode | `NONE`이면 방 만들기 성공. 실패해도 연결은 유지되며 다시 보낼 수 있다 |
+| room | RoomInfo | 만든 방 정보. `result`가 `NONE`일 때만 채운다 |
+
 ## 5. 에러 코드
+
+0은 성공, 에러는 10001부터 차례로 매긴다.
 
 | 코드 | 이름 | 설명 |
 |---|---|---|
 | 0 | NONE | 성공 (에러 없음) |
-| 1 | NICKNAME_INVALID | 닉네임 규칙 위반 |
-| 2 | NICKNAME_DUPLICATE | 접속 중인 닉네임과 중복 |
-| 3 | ALREADY_LOGGED_IN | 이미 로그인한 연결에서 다시 LoginReq를 보냄 |
+| 10001 | NICKNAME_INVALID | 닉네임 규칙 위반 |
+| 10002 | NICKNAME_DUPLICATE | 접속 중인 닉네임과 중복 |
+| 10003 | ALREADY_LOGGED_IN | 이미 로그인한 연결에서 다시 LoginReq를 보냄 |
+| 10004 | NOT_LOGGED_IN | 로그인 전에 로그인이 필요한 요청을 보냄 |
+| 10005 | ALREADY_IN_ROOM | 이미 방에 있는데 방 만들기를 요청함 |
+| 10006 | ROOM_TITLE_INVALID | 방 제목 규칙 위반 |
+| 10007 | GAME_TYPE_INVALID | 없는 게임 종류 (`NONE` 포함) |
 
 `.proto`에서는 `ERROR_CODE_` 접두사를 붙인다 (예: `ERROR_CODE_NICKNAME_INVALID`).
+
+## 6. 게임 종류
+
+`common.proto`의 `GameType`. README "게임 목록"과 맞춘다.
+
+| 값 | 이름 | 게임 | 최대 인원 |
+|---|---|---|---|
+| 0 | NONE | 쓰지 않음 (잘못된 값 검출용) | - |
+| 1 | POINT_OMOK | 포인트오목 | 2 |
+
+`.proto`에서는 `GAME_TYPE_` 접두사를 붙인다 (예: `GAME_TYPE_POINT_OMOK`).
 
 ## 변경 이력
 
@@ -141,6 +230,7 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 
 | 날짜 | 변경 내용 | 영향 받는 쪽 |
 |---|---|---|
+| 2026-12-12 | 방 목록(RoomListReq/Res, 0x0101~0x0102), 방 만들기(RoomCreateReq/Res, 0x0103~0x0104) 추가 (`lobby.proto` 새 파일: RoomInfo, RoomState). `GameType` 추가(6장). 에러 코드 번호를 10001부터로 변경 (기존 1~3 → 10001~10003), NOT_LOGGED_IN·ALREADY_IN_ROOM·ROOM_TITLE_INVALID·GAME_TYPE_INVALID 추가. 로그인 전 요청 처리 규칙(4장 공통 처리 규칙) 추가 | 서버, 클라이언트 (C# 재생성 필요. 에러 코드는 이름으로만 비교하면 코드 수정 없음) |
 | 2026-12-10 | 닉네임 규칙 참조 위치를 README에서 docs/screens.md로 수정 (common.proto 주석 포함). 프로토콜 변경 없음 | 클라이언트 (C# 재생성 시 주석만 변경) |
 | 2026-12-09 | 첫 `.proto` 추가 (`common.proto`, `login.proto`): LoginReq/LoginRes, PacketId, ErrorCode. 에러 코드 0번 이름을 `OK`에서 `NONE`으로 변경 | 서버, 클라이언트 |
 | 2026-12-09 | 패킷 이름 규칙을 `C_`/`S_` 접두사에서 `영역+동작+Req/Res/Ntf`(PascalCase)로 변경. 패킷 ID는 `.proto`의 `PacketId` enum으로 정의, enum 값 이름 규칙(enum 이름 접두사) 추가 | 서버, 클라이언트 |
