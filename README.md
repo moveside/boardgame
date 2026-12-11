@@ -73,7 +73,7 @@ TCP + Protobuf. 포트, 패킷 구조 등 통신 규약은 [shared/PROTOCOL.md](
 | 문서 | 내용 |
 |---|---|
 | [shared/PROTOCOL.md](shared/PROTOCOL.md) | 통신 규약 (패킷 구조, 패킷 목록, 변경 이력) |
-| [docs/screens.md](docs/screens.md) | 화면 구성, 닉네임 규칙 |
+| [docs/screens.md](docs/screens.md) | 화면 구성, 닉네임·방 제목 규칙 |
 | [docs/games/](docs/games/) | 게임별 규칙 |
 
 ---
@@ -107,6 +107,5 @@ TCP + Protobuf. 포트, 패킷 구조 등 통신 규약은 [shared/PROTOCOL.md](
 
 ## 미정 사항
 
-- 방 목록 표시 정보 (방 제목, 게임 종류, 인원 등)
 - 게임 종료 후 같은 방에서 재대결 가능 여부
 - 게임 중 상대가 나갔을 때 처리
