@@ -16,9 +16,11 @@ namespace Boardgame.Common
         public const string LoginScene = "Login";
         public const string LobbyScene = "Lobby";
         public const string RoomScene = "Room";
+        public const string PointOmokScene = "PointOmok";
 
         private static string loginMessage;
         private static string lobbyMessage;
+        private static PointOmokStartNtf pointOmokStart;
 
         // 도메인 리로드를 끈 상태에서는 static 값이 이전 Play에서 남아 있으므로 Play를 시작할 때 비운다.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -26,6 +28,7 @@ namespace Boardgame.Common
         {
             loginMessage = null;
             lobbyMessage = null;
+            pointOmokStart = null;
         }
 
         /// <summary>로그인 화면으로 간다. message가 있으면 로그인 화면이 처음에 보여 준다 (연결 끊김 안내 등).</summary>
@@ -52,6 +55,19 @@ namespace Boardgame.Common
             Load(RoomScene);
         }
 
+        /// <summary>게임이 끝난 뒤 들어가 있던 방으로 돌아간다.</summary>
+        public static void BackToRoom()
+        {
+            Load(RoomScene);
+        }
+
+        /// <summary>포인트오목 화면으로 간다. 게임 화면에서 다시 부르면 (재대결) 씬을 새로 불러온다.</summary>
+        public static void GoToPointOmok(PointOmokStartNtf start)
+        {
+            pointOmokStart = start;
+            Load(PointOmokScene);
+        }
+
         /// <summary>GoToLogin으로 넘긴 문구를 꺼낸다. 한 번 꺼내면 비운다. 없으면 null.</summary>
         public static string TakeLoginMessage()
         {
@@ -66,6 +82,14 @@ namespace Boardgame.Common
             string message = lobbyMessage;
             lobbyMessage = null;
             return message;
+        }
+
+        /// <summary>GoToPointOmok으로 넘긴 시작 알림을 꺼낸다. 한 번 꺼내면 비운다. 없으면 null.</summary>
+        public static PointOmokStartNtf TakePointOmokStart()
+        {
+            PointOmokStartNtf start = pointOmokStart;
+            pointOmokStart = null;
+            return start;
         }
 
         private static void Load(string sceneName)

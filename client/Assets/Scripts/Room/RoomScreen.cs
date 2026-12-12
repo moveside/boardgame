@@ -11,7 +11,7 @@ namespace Boardgame.Room
     /// <summary>
     /// 방 화면 (docs/screens.md "방"). 방 정보와 방에 있는 사람을 보여 주고 게임 시작과 방 나가기를 처리한다.
     /// 다른 사람이 들어오거나 나가면 알림(Ntf)을 받아 바로 반영한다. 방의 상태는 RoomSession에 있다.
-    /// 게임 화면이 생기기 전까지는 게임이 시작되고 끝난 것을 문구로만 보여 준다.
+    /// 게임이 시작되면 게임별 시작 알림을 받고 그 게임의 화면으로 간다.
     /// 방 채팅은 패킷이 생기면 추가한다.
     /// </summary>
     public sealed class RoomScreen : MonoBehaviour
@@ -31,7 +31,6 @@ namespace Boardgame.Room
         private float startDeadline;
         private bool waitingLeave; // RoomLeaveRes를 기다리는 중
         private float leaveDeadline;
-        private bool playing;      // 게임 중 (시작 알림을 받고 종료 알림을 받기 전)
         private bool timedOut;     // 응답이 없어 직접 연결을 끊었는지 (끊김 문구를 고르는 데 쓴다)
 
         private void Awake()
@@ -68,7 +67,6 @@ namespace Boardgame.Room
             network.SetHandler<RoomCloseNtf>(PacketId.RoomCloseNtf, OnRoomCloseNtf);
             network.SetHandler<GameStartRes>(PacketId.GameStartRes, OnGameStartRes);
             network.SetHandler<PointOmokStartNtf>(PacketId.PointOmokStartNtf, OnPointOmokStartNtf);
-            network.SetHandler<PointOmokEndNtf>(PacketId.PointOmokEndNtf, OnPointOmokEndNtf);
             network.Disconnected += OnDisconnected;
 
             if (RoomSession.Room == null)
@@ -92,7 +90,6 @@ namespace Boardgame.Room
                 network.RemoveHandler(PacketId.RoomCloseNtf);
                 network.RemoveHandler(PacketId.GameStartRes);
                 network.RemoveHandler(PacketId.PointOmokStartNtf);
-                network.RemoveHandler(PacketId.PointOmokEndNtf);
                 network.Disconnected -= OnDisconnected;
             }
         }
@@ -115,7 +112,7 @@ namespace Boardgame.Room
 
         private void OnStartClicked()
         {
-            if (waitingStart || waitingLeave || playing)
+            if (waitingStart || waitingLeave)
             {
                 return;
             }
@@ -155,16 +152,11 @@ namespace Boardgame.Room
 
         private void OnPointOmokStartNtf(PointOmokStartNtf ntf)
         {
-            Debug.Log($"[Room] 포인트오목 시작: 내 돌={ntf.MyStone}, 상대={ntf.OpponentNickname}");
-            playing = true;
-            Refresh();
-        }
-
-        private void OnPointOmokEndNtf(PointOmokEndNtf ntf)
-        {
-            Debug.Log($"[Room] 포인트오목 종료: 이긴 돌={ntf.Winner}, 이유={ntf.Reason}");
-            playing = false;
-            Refresh();
+            if (waitingLeave)
+            {
+                return; // 나가는 중에 방장이 시작했다. 곧 RoomLeaveRes가 온다
+            }
+            SceneFlow.GoToPointOmok(ntf);
         }
 
         // ---- 방 나가기 ----
@@ -263,10 +255,6 @@ namespace Boardgame.Room
 
         private string GuideMessage()
         {
-            if (playing)
-            {
-                return "게임이 시작됐어요! 게임 화면은 준비 중이에요.";
-            }
             if (!RoomSession.IsFull)
             {
                 return "다른 사람이 들어오기를 기다리는 중이에요.";
@@ -281,7 +269,7 @@ namespace Boardgame.Room
         {
             bool busy = waitingStart || waitingLeave;
             startButton.gameObject.SetActive(RoomSession.IsHost);
-            startButton.interactable = !busy && !playing && RoomSession.IsFull;
+            startButton.interactable = !busy && RoomSession.IsFull;
             leaveButton.interactable = !busy;
         }
     }

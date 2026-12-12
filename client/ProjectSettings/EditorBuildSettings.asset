@@ -14,5 +14,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Room.unity
     guid: e891cb640a478f34ebf0c6e3462c396f
+  - enabled: 1
+    path: Assets/Scenes/PointOmok.unity
+    guid: 62aa077a36f376641b90ad22563edd9a
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
