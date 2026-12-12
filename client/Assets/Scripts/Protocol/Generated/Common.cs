@@ -24,7 +24,7 @@ namespace Boardgame.Protocol {
     static CommonReflection() {
       byte[] descriptorData = global::System.Convert.FromBase64String(
           string.Concat(
-            "Cgxjb21tb24ucHJvdG8SCWJvYXJkZ2FtZSqiAwoIUGFja2V0SWQSEgoOUEFD",
+            "Cgxjb21tb24ucHJvdG8SCWJvYXJkZ2FtZSqqBgoIUGFja2V0SWQSEgoOUEFD",
             "S0VUX0lEX05PTkUQABIXChNQQUNLRVRfSURfTE9HSU5fUkVREAESFwoTUEFD",
             "S0VUX0lEX0xPR0lOX1JFUxACEhwKF1BBQ0tFVF9JRF9ST09NX0xJU1RfUkVR",
             "EIECEhwKF1BBQ0tFVF9JRF9ST09NX0xJU1RfUkVTEIICEh4KGVBBQ0tFVF9J",
@@ -33,18 +33,32 @@ namespace Boardgame.Protocol {
             "RVRfSURfUk9PTV9KT0lOX1JFUxCGAhIdChhQQUNLRVRfSURfUk9PTV9MRUFW",
             "RV9SRVEQgQQSHQoYUEFDS0VUX0lEX1JPT01fTEVBVkVfUkVTEIIEEhwKF1BB",
             "Q0tFVF9JRF9ST09NX0pPSU5fTlRGEIMEEh0KGFBBQ0tFVF9JRF9ST09NX0xF",
-            "QVZFX05URhCEBBIdChhQQUNLRVRfSURfUk9PTV9DTE9TRV9OVEYQhQQqhgMK",
-            "CUVycm9yQ29kZRITCg9FUlJPUl9DT0RFX05PTkUQABIgChtFUlJPUl9DT0RF",
-            "X05JQ0tOQU1FX0lOVkFMSUQQkU4SIgodRVJST1JfQ09ERV9OSUNLTkFNRV9E",
-            "VVBMSUNBVEUQkk4SIQocRVJST1JfQ09ERV9BTFJFQURZX0xPR0dFRF9JThCT",
-            "ThIdChhFUlJPUl9DT0RFX05PVF9MT0dHRURfSU4QlE4SHwoaRVJST1JfQ09E",
-            "RV9BTFJFQURZX0lOX1JPT00QlU4SIgodRVJST1JfQ09ERV9ST09NX1RJVExF",
-            "X0lOVkFMSUQQlk4SIQocRVJST1JfQ09ERV9HQU1FX1RZUEVfSU5WQUxJRBCX",
-            "ThIeChlFUlJPUl9DT0RFX1JPT01fTk9UX0ZPVU5EEJhOEhwKF0VSUk9SX0NP",
-            "REVfUk9PTV9QTEFZSU5HEJlOEhkKFEVSUk9SX0NPREVfUk9PTV9GVUxMEJpO",
-            "EhsKFkVSUk9SX0NPREVfTk9UX0lOX1JPT00Qm04qOAoIR2FtZVR5cGUSEgoO",
-            "R0FNRV9UWVBFX05PTkUQABIYChRHQU1FX1RZUEVfUE9JTlRfT01PSxABQhWq",
-            "AhJCb2FyZGdhbWUuUHJvdG9jb2xiBnByb3RvMw=="));
+            "QVZFX05URhCEBBIdChhQQUNLRVRfSURfUk9PTV9DTE9TRV9OVEYQhQQSHQoY",
+            "UEFDS0VUX0lEX0dBTUVfU1RBUlRfUkVREIYEEh0KGFBBQ0tFVF9JRF9HQU1F",
+            "X1NUQVJUX1JFUxCHBBIjCh5QQUNLRVRfSURfUE9JTlRfT01PS19TVEFSVF9O",
+            "VEYQgSASIgodUEFDS0VUX0lEX1BPSU5UX09NT0tfVFVSTl9OVEYQgiASJAof",
+            "UEFDS0VUX0lEX1BPSU5UX09NT0tfU0VMRUNUX1JFURCDIBIkCh9QQUNLRVRf",
+            "SURfUE9JTlRfT01PS19TRUxFQ1RfUkVTEIQgEiQKH1BBQ0tFVF9JRF9QT0lO",
+            "VF9PTU9LX1NFTEVDVF9OVEYQhSASIQocUEFDS0VUX0lEX1BPSU5UX09NT0tf",
+            "QklEX1JFURCGIBIhChxQQUNLRVRfSURfUE9JTlRfT01PS19CSURfUkVTEIcg",
+            "EiQKH1BBQ0tFVF9JRF9QT0lOVF9PTU9LX1JFU1VMVF9OVEYQiCASIQocUEFD",
+            "S0VUX0lEX1BPSU5UX09NT0tfRU5EX05URhCJICrlBAoJRXJyb3JDb2RlEhMK",
+            "D0VSUk9SX0NPREVfTk9ORRAAEiAKG0VSUk9SX0NPREVfTklDS05BTUVfSU5W",
+            "QUxJRBCRThIiCh1FUlJPUl9DT0RFX05JQ0tOQU1FX0RVUExJQ0FURRCSThIh",
+            "ChxFUlJPUl9DT0RFX0FMUkVBRFlfTE9HR0VEX0lOEJNOEh0KGEVSUk9SX0NP",
+            "REVfTk9UX0xPR0dFRF9JThCUThIfChpFUlJPUl9DT0RFX0FMUkVBRFlfSU5f",
+            "Uk9PTRCVThIiCh1FUlJPUl9DT0RFX1JPT01fVElUTEVfSU5WQUxJRBCWThIh",
+            "ChxFUlJPUl9DT0RFX0dBTUVfVFlQRV9JTlZBTElEEJdOEh4KGUVSUk9SX0NP",
+            "REVfUk9PTV9OT1RfRk9VTkQQmE4SHAoXRVJST1JfQ09ERV9ST09NX1BMQVlJ",
+            "TkcQmU4SGQoURVJST1JfQ09ERV9ST09NX0ZVTEwQmk4SGwoWRVJST1JfQ09E",
+            "RV9OT1RfSU5fUk9PTRCbThIYChNFUlJPUl9DT0RFX05PVF9IT1NUEJxOEiIK",
+            "HUVSUk9SX0NPREVfTk9UX0VOT1VHSF9QTEFZRVJTEJ1OEiAKG0VSUk9SX0NP",
+            "REVfR0FNRV9OT1RfUExBWUlORxCeThIiCh1FUlJPUl9DT0RFX0dBTUVfUEhB",
+            "U0VfSU5WQUxJRBCfThIcChdFUlJPUl9DT0RFX05PVF9TRUxFQ1RPUhCgThIc",
+            "ChdFUlJPUl9DT0RFX0NFTExfSU5WQUxJRBChThIdChhFUlJPUl9DT0RFX1BP",
+            "SU5UX0lOVkFMSUQQok4qOAoIR2FtZVR5cGUSEgoOR0FNRV9UWVBFX05PTkUQ",
+            "ABIYChRHQU1FX1RZUEVfUE9JTlRfT01PSxABQhWqAhJCb2FyZGdhbWUuUHJv",
+            "dG9jb2xiBnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Boardgame.Protocol.PacketId), typeof(global::Boardgame.Protocol.ErrorCode), typeof(global::Boardgame.Protocol.GameType), }, null, null));
@@ -80,6 +94,20 @@ namespace Boardgame.Protocol {
     [pbr::OriginalName("PACKET_ID_ROOM_JOIN_NTF")] RoomJoinNtf = 515,
     [pbr::OriginalName("PACKET_ID_ROOM_LEAVE_NTF")] RoomLeaveNtf = 516,
     [pbr::OriginalName("PACKET_ID_ROOM_CLOSE_NTF")] RoomCloseNtf = 517,
+    [pbr::OriginalName("PACKET_ID_GAME_START_REQ")] GameStartReq = 518,
+    [pbr::OriginalName("PACKET_ID_GAME_START_RES")] GameStartRes = 519,
+    /// <summary>
+    /// 포인트오목 (0x1000 ~ 0x10FF)
+    /// </summary>
+    [pbr::OriginalName("PACKET_ID_POINT_OMOK_START_NTF")] PointOmokStartNtf = 4097,
+    [pbr::OriginalName("PACKET_ID_POINT_OMOK_TURN_NTF")] PointOmokTurnNtf = 4098,
+    [pbr::OriginalName("PACKET_ID_POINT_OMOK_SELECT_REQ")] PointOmokSelectReq = 4099,
+    [pbr::OriginalName("PACKET_ID_POINT_OMOK_SELECT_RES")] PointOmokSelectRes = 4100,
+    [pbr::OriginalName("PACKET_ID_POINT_OMOK_SELECT_NTF")] PointOmokSelectNtf = 4101,
+    [pbr::OriginalName("PACKET_ID_POINT_OMOK_BID_REQ")] PointOmokBidReq = 4102,
+    [pbr::OriginalName("PACKET_ID_POINT_OMOK_BID_RES")] PointOmokBidRes = 4103,
+    [pbr::OriginalName("PACKET_ID_POINT_OMOK_RESULT_NTF")] PointOmokResultNtf = 4104,
+    [pbr::OriginalName("PACKET_ID_POINT_OMOK_END_NTF")] PointOmokEndNtf = 4105,
   }
 
   /// <summary>
@@ -124,7 +152,7 @@ namespace Boardgame.Protocol {
     /// </summary>
     [pbr::OriginalName("ERROR_CODE_ROOM_NOT_FOUND")] RoomNotFound = 10008,
     /// <summary>
-    /// 게임 중인 방에 참가
+    /// 게임 중인 방에 참가, 게임 중에 다시 게임 시작
     /// </summary>
     [pbr::OriginalName("ERROR_CODE_ROOM_PLAYING")] RoomPlaying = 10009,
     /// <summary>
@@ -135,6 +163,34 @@ namespace Boardgame.Protocol {
     /// 방에 없는데 방 안에서 하는 요청
     /// </summary>
     [pbr::OriginalName("ERROR_CODE_NOT_IN_ROOM")] NotInRoom = 10011,
+    /// <summary>
+    /// 방장이 아닌데 방장만 하는 요청
+    /// </summary>
+    [pbr::OriginalName("ERROR_CODE_NOT_HOST")] NotHost = 10012,
+    /// <summary>
+    /// 게임을 시작할 인원이 모자람
+    /// </summary>
+    [pbr::OriginalName("ERROR_CODE_NOT_ENOUGH_PLAYERS")] NotEnoughPlayers = 10013,
+    /// <summary>
+    /// 그 게임을 하고 있지 않은데 게임 요청
+    /// </summary>
+    [pbr::OriginalName("ERROR_CODE_GAME_NOT_PLAYING")] GameNotPlaying = 10014,
+    /// <summary>
+    /// 지금 단계에서 받지 않는 요청 (지난 턴, 이미 제출함)
+    /// </summary>
+    [pbr::OriginalName("ERROR_CODE_GAME_PHASE_INVALID")] GamePhaseInvalid = 10015,
+    /// <summary>
+    /// 이번 턴의 선이 아닌데 칸 선택
+    /// </summary>
+    [pbr::OriginalName("ERROR_CODE_NOT_SELECTOR")] NotSelector = 10016,
+    /// <summary>
+    /// 고를 수 없는 칸
+    /// </summary>
+    [pbr::OriginalName("ERROR_CODE_CELL_INVALID")] CellInvalid = 10017,
+    /// <summary>
+    /// 걸 수 없는 포인트
+    /// </summary>
+    [pbr::OriginalName("ERROR_CODE_POINT_INVALID")] PointInvalid = 10018,
   }
 
   /// <summary>
