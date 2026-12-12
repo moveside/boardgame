@@ -24,20 +24,27 @@ namespace Boardgame.Protocol {
     static CommonReflection() {
       byte[] descriptorData = global::System.Convert.FromBase64String(
           string.Concat(
-            "Cgxjb21tb24ucHJvdG8SCWJvYXJkZ2FtZSrMAQoIUGFja2V0SWQSEgoOUEFD",
+            "Cgxjb21tb24ucHJvdG8SCWJvYXJkZ2FtZSqiAwoIUGFja2V0SWQSEgoOUEFD",
             "S0VUX0lEX05PTkUQABIXChNQQUNLRVRfSURfTE9HSU5fUkVREAESFwoTUEFD",
             "S0VUX0lEX0xPR0lOX1JFUxACEhwKF1BBQ0tFVF9JRF9ST09NX0xJU1RfUkVR",
             "EIECEhwKF1BBQ0tFVF9JRF9ST09NX0xJU1RfUkVTEIICEh4KGVBBQ0tFVF9J",
             "RF9ST09NX0NSRUFURV9SRVEQgwISHgoZUEFDS0VUX0lEX1JPT01fQ1JFQVRF",
-            "X1JFUxCEAiqQAgoJRXJyb3JDb2RlEhMKD0VSUk9SX0NPREVfTk9ORRAAEiAK",
-            "G0VSUk9SX0NPREVfTklDS05BTUVfSU5WQUxJRBCRThIiCh1FUlJPUl9DT0RF",
-            "X05JQ0tOQU1FX0RVUExJQ0FURRCSThIhChxFUlJPUl9DT0RFX0FMUkVBRFlf",
-            "TE9HR0VEX0lOEJNOEh0KGEVSUk9SX0NPREVfTk9UX0xPR0dFRF9JThCUThIf",
-            "ChpFUlJPUl9DT0RFX0FMUkVBRFlfSU5fUk9PTRCVThIiCh1FUlJPUl9DT0RF",
-            "X1JPT01fVElUTEVfSU5WQUxJRBCWThIhChxFUlJPUl9DT0RFX0dBTUVfVFlQ",
-            "RV9JTlZBTElEEJdOKjgKCEdhbWVUeXBlEhIKDkdBTUVfVFlQRV9OT05FEAAS",
-            "GAoUR0FNRV9UWVBFX1BPSU5UX09NT0sQAUIVqgISQm9hcmRnYW1lLlByb3Rv",
-            "Y29sYgZwcm90bzM="));
+            "X1JFUxCEAhIcChdQQUNLRVRfSURfUk9PTV9KT0lOX1JFURCFAhIcChdQQUNL",
+            "RVRfSURfUk9PTV9KT0lOX1JFUxCGAhIdChhQQUNLRVRfSURfUk9PTV9MRUFW",
+            "RV9SRVEQgQQSHQoYUEFDS0VUX0lEX1JPT01fTEVBVkVfUkVTEIIEEhwKF1BB",
+            "Q0tFVF9JRF9ST09NX0pPSU5fTlRGEIMEEh0KGFBBQ0tFVF9JRF9ST09NX0xF",
+            "QVZFX05URhCEBBIdChhQQUNLRVRfSURfUk9PTV9DTE9TRV9OVEYQhQQqhgMK",
+            "CUVycm9yQ29kZRITCg9FUlJPUl9DT0RFX05PTkUQABIgChtFUlJPUl9DT0RF",
+            "X05JQ0tOQU1FX0lOVkFMSUQQkU4SIgodRVJST1JfQ09ERV9OSUNLTkFNRV9E",
+            "VVBMSUNBVEUQkk4SIQocRVJST1JfQ09ERV9BTFJFQURZX0xPR0dFRF9JThCT",
+            "ThIdChhFUlJPUl9DT0RFX05PVF9MT0dHRURfSU4QlE4SHwoaRVJST1JfQ09E",
+            "RV9BTFJFQURZX0lOX1JPT00QlU4SIgodRVJST1JfQ09ERV9ST09NX1RJVExF",
+            "X0lOVkFMSUQQlk4SIQocRVJST1JfQ09ERV9HQU1FX1RZUEVfSU5WQUxJRBCX",
+            "ThIeChlFUlJPUl9DT0RFX1JPT01fTk9UX0ZPVU5EEJhOEhwKF0VSUk9SX0NP",
+            "REVfUk9PTV9QTEFZSU5HEJlOEhkKFEVSUk9SX0NPREVfUk9PTV9GVUxMEJpO",
+            "EhsKFkVSUk9SX0NPREVfTk9UX0lOX1JPT00Qm04qOAoIR2FtZVR5cGUSEgoO",
+            "R0FNRV9UWVBFX05PTkUQABIYChRHQU1FX1RZUEVfUE9JTlRfT01PSxABQhWq",
+            "AhJCb2FyZGdhbWUuUHJvdG9jb2xiBnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Boardgame.Protocol.PacketId), typeof(global::Boardgame.Protocol.ErrorCode), typeof(global::Boardgame.Protocol.GameType), }, null, null));
@@ -63,6 +70,16 @@ namespace Boardgame.Protocol {
     [pbr::OriginalName("PACKET_ID_ROOM_LIST_RES")] RoomListRes = 258,
     [pbr::OriginalName("PACKET_ID_ROOM_CREATE_REQ")] RoomCreateReq = 259,
     [pbr::OriginalName("PACKET_ID_ROOM_CREATE_RES")] RoomCreateRes = 260,
+    [pbr::OriginalName("PACKET_ID_ROOM_JOIN_REQ")] RoomJoinReq = 261,
+    [pbr::OriginalName("PACKET_ID_ROOM_JOIN_RES")] RoomJoinRes = 262,
+    /// <summary>
+    /// 방 (0x0200 ~ 0x02FF)
+    /// </summary>
+    [pbr::OriginalName("PACKET_ID_ROOM_LEAVE_REQ")] RoomLeaveReq = 513,
+    [pbr::OriginalName("PACKET_ID_ROOM_LEAVE_RES")] RoomLeaveRes = 514,
+    [pbr::OriginalName("PACKET_ID_ROOM_JOIN_NTF")] RoomJoinNtf = 515,
+    [pbr::OriginalName("PACKET_ID_ROOM_LEAVE_NTF")] RoomLeaveNtf = 516,
+    [pbr::OriginalName("PACKET_ID_ROOM_CLOSE_NTF")] RoomCloseNtf = 517,
   }
 
   /// <summary>
@@ -91,7 +108,7 @@ namespace Boardgame.Protocol {
     /// </summary>
     [pbr::OriginalName("ERROR_CODE_NOT_LOGGED_IN")] NotLoggedIn = 10004,
     /// <summary>
-    /// 이미 방에 있는데 방 만들기
+    /// 이미 방에 있는데 방 만들기나 방 참가
     /// </summary>
     [pbr::OriginalName("ERROR_CODE_ALREADY_IN_ROOM")] AlreadyInRoom = 10005,
     /// <summary>
@@ -102,6 +119,22 @@ namespace Boardgame.Protocol {
     /// 없는 게임 종류 (NONE 포함)
     /// </summary>
     [pbr::OriginalName("ERROR_CODE_GAME_TYPE_INVALID")] GameTypeInvalid = 10007,
+    /// <summary>
+    /// 없는 방 (이미 없어진 방 포함)
+    /// </summary>
+    [pbr::OriginalName("ERROR_CODE_ROOM_NOT_FOUND")] RoomNotFound = 10008,
+    /// <summary>
+    /// 게임 중인 방에 참가
+    /// </summary>
+    [pbr::OriginalName("ERROR_CODE_ROOM_PLAYING")] RoomPlaying = 10009,
+    /// <summary>
+    /// 인원이 가득 찬 방에 참가
+    /// </summary>
+    [pbr::OriginalName("ERROR_CODE_ROOM_FULL")] RoomFull = 10010,
+    /// <summary>
+    /// 방에 없는데 방 안에서 하는 요청
+    /// </summary>
+    [pbr::OriginalName("ERROR_CODE_NOT_IN_ROOM")] NotInRoom = 10011,
   }
 
   /// <summary>

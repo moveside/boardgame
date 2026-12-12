@@ -34,10 +34,13 @@ namespace Boardgame.Protocol {
             "cmRnYW1lLlJvb21JbmZvIkYKDVJvb21DcmVhdGVSZXESDQoFdGl0bGUYASAB",
             "KAkSJgoJZ2FtZV90eXBlGAIgASgOMhMuYm9hcmRnYW1lLkdhbWVUeXBlIlgK",
             "DVJvb21DcmVhdGVSZXMSJAoGcmVzdWx0GAEgASgOMhQuYm9hcmRnYW1lLkVy",
-            "cm9yQ29kZRIhCgRyb29tGAIgASgLMhMuYm9hcmRnYW1lLlJvb21JbmZvKlAK",
-            "CVJvb21TdGF0ZRITCg9ST09NX1NUQVRFX05PTkUQABIWChJST09NX1NUQVRF",
-            "X1dBSVRJTkcQARIWChJST09NX1NUQVRFX1BMQVlJTkcQAkIVqgISQm9hcmRn",
-            "YW1lLlByb3RvY29sYgZwcm90bzM="));
+            "cm9yQ29kZRIhCgRyb29tGAIgASgLMhMuYm9hcmRnYW1lLlJvb21JbmZvIh4K",
+            "C1Jvb21Kb2luUmVxEg8KB3Jvb21faWQYASABKA0icAoLUm9vbUpvaW5SZXMS",
+            "JAoGcmVzdWx0GAEgASgOMhQuYm9hcmRnYW1lLkVycm9yQ29kZRIhCgRyb29t",
+            "GAIgASgLMhMuYm9hcmRnYW1lLlJvb21JbmZvEhgKEG1lbWJlcl9uaWNrbmFt",
+            "ZXMYAyADKAkqUAoJUm9vbVN0YXRlEhMKD1JPT01fU1RBVEVfTk9ORRAAEhYK",
+            "ElJPT01fU1RBVEVfV0FJVElORxABEhYKElJPT01fU1RBVEVfUExBWUlORxAC",
+            "QhWqAhJCb2FyZGdhbWUuUHJvdG9jb2xiBnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { global::Boardgame.Protocol.CommonReflection.Descriptor, },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Boardgame.Protocol.RoomState), }, null, new pbr::GeneratedClrTypeInfo[] {
@@ -45,7 +48,9 @@ namespace Boardgame.Protocol {
             new pbr::GeneratedClrTypeInfo(typeof(global::Boardgame.Protocol.RoomListReq), global::Boardgame.Protocol.RoomListReq.Parser, null, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Boardgame.Protocol.RoomListRes), global::Boardgame.Protocol.RoomListRes.Parser, new[]{ "Result", "Rooms" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Boardgame.Protocol.RoomCreateReq), global::Boardgame.Protocol.RoomCreateReq.Parser, new[]{ "Title", "GameType" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::Boardgame.Protocol.RoomCreateRes), global::Boardgame.Protocol.RoomCreateRes.Parser, new[]{ "Result", "Room" }, null, null, null, null)
+            new pbr::GeneratedClrTypeInfo(typeof(global::Boardgame.Protocol.RoomCreateRes), global::Boardgame.Protocol.RoomCreateRes.Parser, new[]{ "Result", "Room" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Boardgame.Protocol.RoomJoinReq), global::Boardgame.Protocol.RoomJoinReq.Parser, new[]{ "RoomId" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Boardgame.Protocol.RoomJoinRes), global::Boardgame.Protocol.RoomJoinRes.Parser, new[]{ "Result", "Room", "MemberNicknames" }, null, null, null, null)
           }));
     }
     #endregion
@@ -71,7 +76,7 @@ namespace Boardgame.Protocol {
 
   #region Messages
   /// <summary>
-  /// 방 정보. 방 목록 한 줄, 방 만들기 결과에 쓴다.
+  /// 방 정보. 방 목록 한 줄, 방 만들기 결과, 방 참가 결과에 쓴다.
   /// </summary>
   public sealed partial class RoomInfo : pb::IMessage<RoomInfo>
   #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
@@ -1336,6 +1341,471 @@ namespace Boardgame.Protocol {
               Room = new global::Boardgame.Protocol.RoomInfo();
             }
             input.ReadMessage(Room);
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  /// <summary>
+  /// 방 참가 요청 (C→S)
+  /// </summary>
+  public sealed partial class RoomJoinReq : pb::IMessage<RoomJoinReq>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<RoomJoinReq> _parser = new pb::MessageParser<RoomJoinReq>(() => new RoomJoinReq());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<RoomJoinReq> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Boardgame.Protocol.LobbyReflection.Descriptor.MessageTypes[5]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RoomJoinReq() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RoomJoinReq(RoomJoinReq other) : this() {
+      roomId_ = other.roomId_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RoomJoinReq Clone() {
+      return new RoomJoinReq(this);
+    }
+
+    /// <summary>Field number for the "room_id" field.</summary>
+    public const int RoomIdFieldNumber = 1;
+    private uint roomId_;
+    /// <summary>
+    /// RoomInfo.room_id
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint RoomId {
+      get { return roomId_; }
+      set {
+        roomId_ = value;
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as RoomJoinReq);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(RoomJoinReq other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (RoomId != other.RoomId) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (RoomId != 0) hash ^= RoomId.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (RoomId != 0) {
+        output.WriteRawTag(8);
+        output.WriteUInt32(RoomId);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (RoomId != 0) {
+        output.WriteRawTag(8);
+        output.WriteUInt32(RoomId);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (RoomId != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(RoomId);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(RoomJoinReq other) {
+      if (other == null) {
+        return;
+      }
+      if (other.RoomId != 0) {
+        RoomId = other.RoomId;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+        switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 8: {
+            RoomId = input.ReadUInt32();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+        switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 8: {
+            RoomId = input.ReadUInt32();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  /// <summary>
+  /// 방 참가 결과 (S→C). 이미 방에 있던 사람들은 RoomJoinNtf(room.proto)를 받는다.
+  /// </summary>
+  public sealed partial class RoomJoinRes : pb::IMessage<RoomJoinRes>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<RoomJoinRes> _parser = new pb::MessageParser<RoomJoinRes>(() => new RoomJoinRes());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<RoomJoinRes> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Boardgame.Protocol.LobbyReflection.Descriptor.MessageTypes[6]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RoomJoinRes() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RoomJoinRes(RoomJoinRes other) : this() {
+      result_ = other.result_;
+      room_ = other.room_ != null ? other.room_.Clone() : null;
+      memberNicknames_ = other.memberNicknames_.Clone();
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RoomJoinRes Clone() {
+      return new RoomJoinRes(this);
+    }
+
+    /// <summary>Field number for the "result" field.</summary>
+    public const int ResultFieldNumber = 1;
+    private global::Boardgame.Protocol.ErrorCode result_ = global::Boardgame.Protocol.ErrorCode.None;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Boardgame.Protocol.ErrorCode Result {
+      get { return result_; }
+      set {
+        result_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "room" field.</summary>
+    public const int RoomFieldNumber = 2;
+    private global::Boardgame.Protocol.RoomInfo room_;
+    /// <summary>
+    /// 들어간 방 (본인이 들어간 뒤의 정보). result가 NONE일 때만 채운다
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Boardgame.Protocol.RoomInfo Room {
+      get { return room_; }
+      set {
+        room_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "member_nicknames" field.</summary>
+    public const int MemberNicknamesFieldNumber = 3;
+    private static readonly pb::FieldCodec<string> _repeated_memberNicknames_codec
+        = pb::FieldCodec.ForString(26);
+    private readonly pbc::RepeatedField<string> memberNicknames_ = new pbc::RepeatedField<string>();
+    /// <summary>
+    /// 방에 있는 사람. 들어온 순서, 본인 포함. result가 NONE일 때만 채운다
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<string> MemberNicknames {
+      get { return memberNicknames_; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as RoomJoinRes);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(RoomJoinRes other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (Result != other.Result) return false;
+      if (!object.Equals(Room, other.Room)) return false;
+      if(!memberNicknames_.Equals(other.memberNicknames_)) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (Result != global::Boardgame.Protocol.ErrorCode.None) hash ^= Result.GetHashCode();
+      if (room_ != null) hash ^= Room.GetHashCode();
+      hash ^= memberNicknames_.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (Result != global::Boardgame.Protocol.ErrorCode.None) {
+        output.WriteRawTag(8);
+        output.WriteEnum((int) Result);
+      }
+      if (room_ != null) {
+        output.WriteRawTag(18);
+        output.WriteMessage(Room);
+      }
+      memberNicknames_.WriteTo(output, _repeated_memberNicknames_codec);
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (Result != global::Boardgame.Protocol.ErrorCode.None) {
+        output.WriteRawTag(8);
+        output.WriteEnum((int) Result);
+      }
+      if (room_ != null) {
+        output.WriteRawTag(18);
+        output.WriteMessage(Room);
+      }
+      memberNicknames_.WriteTo(ref output, _repeated_memberNicknames_codec);
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (Result != global::Boardgame.Protocol.ErrorCode.None) {
+        size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) Result);
+      }
+      if (room_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(Room);
+      }
+      size += memberNicknames_.CalculateSize(_repeated_memberNicknames_codec);
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(RoomJoinRes other) {
+      if (other == null) {
+        return;
+      }
+      if (other.Result != global::Boardgame.Protocol.ErrorCode.None) {
+        Result = other.Result;
+      }
+      if (other.room_ != null) {
+        if (room_ == null) {
+          Room = new global::Boardgame.Protocol.RoomInfo();
+        }
+        Room.MergeFrom(other.Room);
+      }
+      memberNicknames_.Add(other.memberNicknames_);
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+        switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 8: {
+            Result = (global::Boardgame.Protocol.ErrorCode) input.ReadEnum();
+            break;
+          }
+          case 18: {
+            if (room_ == null) {
+              Room = new global::Boardgame.Protocol.RoomInfo();
+            }
+            input.ReadMessage(Room);
+            break;
+          }
+          case 26: {
+            memberNicknames_.AddEntriesFrom(input, _repeated_memberNicknames_codec);
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+        switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 8: {
+            Result = (global::Boardgame.Protocol.ErrorCode) input.ReadEnum();
+            break;
+          }
+          case 18: {
+            if (room_ == null) {
+              Room = new global::Boardgame.Protocol.RoomInfo();
+            }
+            input.ReadMessage(Room);
+            break;
+          }
+          case 26: {
+            memberNicknames_.AddEntriesFrom(ref input, _repeated_memberNicknames_codec);
             break;
           }
         }
