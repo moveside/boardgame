@@ -24,16 +24,23 @@ namespace Boardgame.Protocol {
     static CommonReflection() {
       byte[] descriptorData = global::System.Convert.FromBase64String(
           string.Concat(
-            "Cgxjb21tb24ucHJvdG8SCWJvYXJkZ2FtZSpQCghQYWNrZXRJZBISCg5QQUNL",
-            "RVRfSURfTk9ORRAAEhcKE1BBQ0tFVF9JRF9MT0dJTl9SRVEQARIXChNQQUNL",
-            "RVRfSURfTE9HSU5fUkVTEAIqhgEKCUVycm9yQ29kZRITCg9FUlJPUl9DT0RF",
-            "X05PTkUQABIfChtFUlJPUl9DT0RFX05JQ0tOQU1FX0lOVkFMSUQQARIhCh1F",
-            "UlJPUl9DT0RFX05JQ0tOQU1FX0RVUExJQ0FURRACEiAKHEVSUk9SX0NPREVf",
-            "QUxSRUFEWV9MT0dHRURfSU4QA0IVqgISQm9hcmRnYW1lLlByb3RvY29sYgZw",
-            "cm90bzM="));
+            "Cgxjb21tb24ucHJvdG8SCWJvYXJkZ2FtZSrMAQoIUGFja2V0SWQSEgoOUEFD",
+            "S0VUX0lEX05PTkUQABIXChNQQUNLRVRfSURfTE9HSU5fUkVREAESFwoTUEFD",
+            "S0VUX0lEX0xPR0lOX1JFUxACEhwKF1BBQ0tFVF9JRF9ST09NX0xJU1RfUkVR",
+            "EIECEhwKF1BBQ0tFVF9JRF9ST09NX0xJU1RfUkVTEIICEh4KGVBBQ0tFVF9J",
+            "RF9ST09NX0NSRUFURV9SRVEQgwISHgoZUEFDS0VUX0lEX1JPT01fQ1JFQVRF",
+            "X1JFUxCEAiqQAgoJRXJyb3JDb2RlEhMKD0VSUk9SX0NPREVfTk9ORRAAEiAK",
+            "G0VSUk9SX0NPREVfTklDS05BTUVfSU5WQUxJRBCRThIiCh1FUlJPUl9DT0RF",
+            "X05JQ0tOQU1FX0RVUExJQ0FURRCSThIhChxFUlJPUl9DT0RFX0FMUkVBRFlf",
+            "TE9HR0VEX0lOEJNOEh0KGEVSUk9SX0NPREVfTk9UX0xPR0dFRF9JThCUThIf",
+            "ChpFUlJPUl9DT0RFX0FMUkVBRFlfSU5fUk9PTRCVThIiCh1FUlJPUl9DT0RF",
+            "X1JPT01fVElUTEVfSU5WQUxJRBCWThIhChxFUlJPUl9DT0RFX0dBTUVfVFlQ",
+            "RV9JTlZBTElEEJdOKjgKCEdhbWVUeXBlEhIKDkdBTUVfVFlQRV9OT05FEAAS",
+            "GAoUR0FNRV9UWVBFX1BPSU5UX09NT0sQAUIVqgISQm9hcmRnYW1lLlByb3Rv",
+            "Y29sYgZwcm90bzM="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
-          new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Boardgame.Protocol.PacketId), typeof(global::Boardgame.Protocol.ErrorCode), }, null, null));
+          new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Boardgame.Protocol.PacketId), typeof(global::Boardgame.Protocol.ErrorCode), typeof(global::Boardgame.Protocol.GameType), }, null, null));
     }
     #endregion
 
@@ -44,12 +51,23 @@ namespace Boardgame.Protocol {
   /// </summary>
   public enum PacketId {
     [pbr::OriginalName("PACKET_ID_NONE")] None = 0,
+    /// <summary>
+    /// 접속 / 시스템 (0x0001 ~ 0x00FF)
+    /// </summary>
     [pbr::OriginalName("PACKET_ID_LOGIN_REQ")] LoginReq = 1,
     [pbr::OriginalName("PACKET_ID_LOGIN_RES")] LoginRes = 2,
+    /// <summary>
+    /// 로비 (0x0100 ~ 0x01FF)
+    /// </summary>
+    [pbr::OriginalName("PACKET_ID_ROOM_LIST_REQ")] RoomListReq = 257,
+    [pbr::OriginalName("PACKET_ID_ROOM_LIST_RES")] RoomListRes = 258,
+    [pbr::OriginalName("PACKET_ID_ROOM_CREATE_REQ")] RoomCreateReq = 259,
+    [pbr::OriginalName("PACKET_ID_ROOM_CREATE_RES")] RoomCreateRes = 260,
   }
 
   /// <summary>
   /// 에러 코드. PROTOCOL.md 5장과 항상 일치시킨다.
+  /// 0은 성공, 에러는 10001부터 차례로 매긴다.
   /// </summary>
   public enum ErrorCode {
     /// <summary>
@@ -59,15 +77,42 @@ namespace Boardgame.Protocol {
     /// <summary>
     /// 닉네임 규칙 위반 (docs/screens.md 닉네임 규칙)
     /// </summary>
-    [pbr::OriginalName("ERROR_CODE_NICKNAME_INVALID")] NicknameInvalid = 1,
+    [pbr::OriginalName("ERROR_CODE_NICKNAME_INVALID")] NicknameInvalid = 10001,
     /// <summary>
     /// 접속 중인 닉네임과 중복
     /// </summary>
-    [pbr::OriginalName("ERROR_CODE_NICKNAME_DUPLICATE")] NicknameDuplicate = 2,
+    [pbr::OriginalName("ERROR_CODE_NICKNAME_DUPLICATE")] NicknameDuplicate = 10002,
     /// <summary>
     /// 이미 로그인한 연결에서 다시 LoginReq
     /// </summary>
-    [pbr::OriginalName("ERROR_CODE_ALREADY_LOGGED_IN")] AlreadyLoggedIn = 3,
+    [pbr::OriginalName("ERROR_CODE_ALREADY_LOGGED_IN")] AlreadyLoggedIn = 10003,
+    /// <summary>
+    /// 로그인 전에 로그인이 필요한 요청
+    /// </summary>
+    [pbr::OriginalName("ERROR_CODE_NOT_LOGGED_IN")] NotLoggedIn = 10004,
+    /// <summary>
+    /// 이미 방에 있는데 방 만들기
+    /// </summary>
+    [pbr::OriginalName("ERROR_CODE_ALREADY_IN_ROOM")] AlreadyInRoom = 10005,
+    /// <summary>
+    /// 방 제목 규칙 위반 (docs/screens.md 방 제목 규칙)
+    /// </summary>
+    [pbr::OriginalName("ERROR_CODE_ROOM_TITLE_INVALID")] RoomTitleInvalid = 10006,
+    /// <summary>
+    /// 없는 게임 종류 (NONE 포함)
+    /// </summary>
+    [pbr::OriginalName("ERROR_CODE_GAME_TYPE_INVALID")] GameTypeInvalid = 10007,
+  }
+
+  /// <summary>
+  /// 게임 종류. PROTOCOL.md 6장, README "게임 목록"과 맞춘다. 로비, 방, 게임에서 같이 쓴다.
+  /// </summary>
+  public enum GameType {
+    [pbr::OriginalName("GAME_TYPE_NONE")] None = 0,
+    /// <summary>
+    /// 포인트오목
+    /// </summary>
+    [pbr::OriginalName("GAME_TYPE_POINT_OMOK")] PointOmok = 1,
   }
 
   #endregion
