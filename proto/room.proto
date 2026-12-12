@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package boardgame;
+
+option csharp_namespace = "Boardgame.Protocol";
+
+import "common.proto";
+
+// 방 나가기 요청 (C→S)
+message RoomLeaveReq {}
+
+// 방 나가기 결과 (S→C)
+message RoomLeaveRes {
+  ErrorCode result = 1;
+}
+
+// 다른 사람이 방에 들어옴 (S→C). 들어온 본인은 받지 않는다.
+message RoomJoinNtf {
+  string nickname = 1;  // 들어온 사람
+}
+
+// 방장이 아닌 사람이 방에서 나감 (S→C). 연결이 끊긴 경우도 같다. 나간 본인은 받지 않는다.
+message RoomLeaveNtf {
+  string nickname = 1;  // 나간 사람
+}
+
+// 방장이 나가서 방이 없어짐 (S→C). 연결이 끊긴 경우도 같다. 받은 사람은 이미 방에서 나온 상태다.
+message RoomCloseNtf {}

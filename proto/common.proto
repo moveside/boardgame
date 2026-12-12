@@ -17,6 +17,15 @@ enum PacketId {
   PACKET_ID_ROOM_LIST_RES = 0x0102;
   PACKET_ID_ROOM_CREATE_REQ = 0x0103;
   PACKET_ID_ROOM_CREATE_RES = 0x0104;
+  PACKET_ID_ROOM_JOIN_REQ = 0x0105;
+  PACKET_ID_ROOM_JOIN_RES = 0x0106;
+
+  // 방 (0x0200 ~ 0x02FF)
+  PACKET_ID_ROOM_LEAVE_REQ = 0x0201;
+  PACKET_ID_ROOM_LEAVE_RES = 0x0202;
+  PACKET_ID_ROOM_JOIN_NTF = 0x0203;
+  PACKET_ID_ROOM_LEAVE_NTF = 0x0204;
+  PACKET_ID_ROOM_CLOSE_NTF = 0x0205;
 }
 
 // 에러 코드. PROTOCOL.md 5장과 항상 일치시킨다.
@@ -27,9 +36,13 @@ enum ErrorCode {
   ERROR_CODE_NICKNAME_DUPLICATE = 10002;  // 접속 중인 닉네임과 중복
   ERROR_CODE_ALREADY_LOGGED_IN = 10003;   // 이미 로그인한 연결에서 다시 LoginReq
   ERROR_CODE_NOT_LOGGED_IN = 10004;       // 로그인 전에 로그인이 필요한 요청
-  ERROR_CODE_ALREADY_IN_ROOM = 10005;     // 이미 방에 있는데 방 만들기
+  ERROR_CODE_ALREADY_IN_ROOM = 10005;     // 이미 방에 있는데 방 만들기나 방 참가
   ERROR_CODE_ROOM_TITLE_INVALID = 10006;  // 방 제목 규칙 위반 (docs/screens.md 방 제목 규칙)
   ERROR_CODE_GAME_TYPE_INVALID = 10007;   // 없는 게임 종류 (NONE 포함)
+  ERROR_CODE_ROOM_NOT_FOUND = 10008;      // 없는 방 (이미 없어진 방 포함)
+  ERROR_CODE_ROOM_PLAYING = 10009;        // 게임 중인 방에 참가
+  ERROR_CODE_ROOM_FULL = 10010;           // 인원이 가득 찬 방에 참가
+  ERROR_CODE_NOT_IN_ROOM = 10011;         // 방에 없는데 방 안에서 하는 요청
 }
 
 // 게임 종류. PROTOCOL.md 6장, README "게임 목록"과 맞춘다. 로비, 방, 게임에서 같이 쓴다.

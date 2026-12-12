@@ -13,7 +13,7 @@ enum RoomState {
   ROOM_STATE_PLAYING = 2;  // 게임 중
 }
 
-// 방 정보. 방 목록 한 줄, 방 만들기 결과에 쓴다.
+// 방 정보. 방 목록 한 줄, 방 만들기 결과, 방 참가 결과에 쓴다.
 message RoomInfo {
   uint32 room_id = 1;        // 서버가 1부터 매긴다. 서버가 켜져 있는 동안 다시 쓰지 않는다
   string title = 2;          // 방 제목 (docs/screens.md 방 제목 규칙)
@@ -43,4 +43,16 @@ message RoomCreateReq {
 message RoomCreateRes {
   ErrorCode result = 1;
   RoomInfo room = 2;  // 만든 방. result가 NONE일 때만 채운다
+}
+
+// 방 참가 요청 (C→S)
+message RoomJoinReq {
+  uint32 room_id = 1;  // RoomInfo.room_id
+}
+
+// 방 참가 결과 (S→C). 이미 방에 있던 사람들은 RoomJoinNtf(room.proto)를 받는다.
+message RoomJoinRes {
+  ErrorCode result = 1;
+  RoomInfo room = 2;                     // 들어간 방 (본인이 들어간 뒤의 정보). result가 NONE일 때만 채운다
+  repeated string member_nicknames = 3;  // 방에 있는 사람. 들어온 순서, 본인 포함. result가 NONE일 때만 채운다
 }

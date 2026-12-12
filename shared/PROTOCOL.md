@@ -102,6 +102,13 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 | 0x0102 | RoomListRes | S→C | 방 목록 |
 | 0x0103 | RoomCreateReq | C→S | 방 만들기 요청 |
 | 0x0104 | RoomCreateRes | S→C | 방 만들기 결과 |
+| 0x0105 | RoomJoinReq | C→S | 방 참가 요청 |
+| 0x0106 | RoomJoinRes | S→C | 방 참가 결과 |
+| 0x0201 | RoomLeaveReq | C→S | 방 나가기 요청 |
+| 0x0202 | RoomLeaveRes | S→C | 방 나가기 결과 |
+| 0x0203 | RoomJoinNtf | S→C | 다른 사람이 방에 들어옴 |
+| 0x0204 | RoomLeaveNtf | S→C | 방장이 아닌 사람이 방에서 나감 |
+| 0x0205 | RoomCloseNtf | S→C | 방장이 나가서 방이 없어짐 |
 
 ## 4. 패킷 상세
 
@@ -136,7 +143,7 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 
 ### RoomInfo (`lobby.proto`)
 
-방 하나의 정보. RoomListRes, RoomCreateRes에 쓴다.
+방 하나의 정보. RoomListRes, RoomCreateRes, RoomJoinRes에 쓴다.
 
 | 필드 | 타입 | 설명 |
 |---|---|---|
@@ -152,7 +159,7 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 
 방이 없어지는 경우:
 
-- 방장이 방을 나가거나 연결이 끊기면 방이 없어진다. (방 나가기, 남은 사람에게 보내는 알림은 이후 추가)
+- 방장이 방을 나가거나 연결이 끊기면 방이 없어진다. 남은 사람은 모두 방에서 나온 상태가 되고 RoomCloseNtf를 받는다.
 
 ### RoomListReq — ID 0x0101, C→S (`lobby.proto`)
 
@@ -196,6 +203,80 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 | result | ErrorCode | `NONE`이면 방 만들기 성공. 실패해도 연결은 유지되며 다시 보낼 수 있다 |
 | room | RoomInfo | 만든 방 정보. `result`가 `NONE`일 때만 채운다 |
 
+### RoomJoinReq — ID 0x0105, C→S (`lobby.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| room_id | uint32 | 들어갈 방 번호 (RoomInfo의 room_id) |
+
+응답: RoomJoinRes
+
+서버 처리 순서:
+
+1. 로그인 전이면 `NOT_LOGGED_IN`
+2. 이미 방에 있으면 `ALREADY_IN_ROOM`
+3. 방이 없으면 `ROOM_NOT_FOUND`
+4. 게임 중이면 `ROOM_PLAYING` (인원도 가득 차 있을 때가 많으므로 더 정확한 이유를 먼저 판정한다)
+5. 인원이 가득 찼으면 `ROOM_FULL`
+6. 모두 통과하면 방에 넣고 `NONE`으로 응답한다. 이미 방에 있던 사람들에게는 RoomJoinNtf를 보낸다
+
+### RoomJoinRes — ID 0x0106, S→C (`lobby.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| result | ErrorCode | `NONE`이면 방 참가 성공. 실패해도 연결은 유지되며 다시 보낼 수 있다 |
+| room | RoomInfo | 들어간 방 정보 (본인이 들어간 뒤의 인원). `result`가 `NONE`일 때만 채운다 |
+| member_nicknames | repeated string | 방에 있는 사람의 닉네임. 들어온 순서(방장이 맨 앞), 본인 포함. `result`가 `NONE`이 아니면 비어 있다 |
+
+### RoomLeaveReq — ID 0x0201, C→S (`room.proto`)
+
+필드 없음.
+
+응답: RoomLeaveRes
+
+서버 처리 순서:
+
+1. 로그인 전이면 `NOT_LOGGED_IN`
+2. 방에 없으면 `NOT_IN_ROOM`
+3. 모두 통과하면 방에서 빼고 `NONE`으로 응답한다. 남은 사람에게는 아래 알림을 보낸다
+
+| 나간 사람 | 남은 사람이 받는 알림 |
+|---|---|
+| 방장이 아닌 사람 | RoomLeaveNtf |
+| 방장 | RoomCloseNtf (방이 없어진다) |
+
+방에 있는 연결이 끊겼을 때도 남은 사람에게 같은 알림을 보낸다.
+
+### RoomLeaveRes — ID 0x0202, S→C (`room.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| result | ErrorCode | `NONE`이면 방 나가기 성공 |
+
+- 방장과 다른 사람이 거의 동시에 나가면, 다른 사람은 RoomCloseNtf를 먼저 받고 `NOT_IN_ROOM` 응답을 받을 수 있다.
+  클라이언트는 `NOT_IN_ROOM`도 방에서 나온 것으로 보고 로비로 돌아간다.
+
+### RoomJoinNtf — ID 0x0203, S→C (`room.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| nickname | string | 들어온 사람의 닉네임 |
+
+이미 방에 있던 사람들에게 보낸다. 들어온 본인은 RoomJoinRes를 받으므로 받지 않는다.
+
+### RoomLeaveNtf — ID 0x0204, S→C (`room.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| nickname | string | 나간 사람의 닉네임 |
+
+방장이 아닌 사람이 나가거나 연결이 끊기면 남은 사람들에게 보낸다.
+
+### RoomCloseNtf — ID 0x0205, S→C (`room.proto`)
+
+필드 없음. 방장이 나가거나 연결이 끊겨 방이 없어지면 남은 사람들에게 보낸다.
+받은 사람은 이미 방에서 나온 상태이므로 RoomLeaveReq를 보내지 않고 로비로 돌아간다.
+
 ## 5. 에러 코드
 
 0은 성공, 에러는 10001부터 차례로 매긴다.
@@ -207,9 +288,13 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 | 10002 | NICKNAME_DUPLICATE | 접속 중인 닉네임과 중복 |
 | 10003 | ALREADY_LOGGED_IN | 이미 로그인한 연결에서 다시 LoginReq를 보냄 |
 | 10004 | NOT_LOGGED_IN | 로그인 전에 로그인이 필요한 요청을 보냄 |
-| 10005 | ALREADY_IN_ROOM | 이미 방에 있는데 방 만들기를 요청함 |
+| 10005 | ALREADY_IN_ROOM | 이미 방에 있는데 방 만들기나 방 참가를 요청함 |
 | 10006 | ROOM_TITLE_INVALID | 방 제목 규칙 위반 |
 | 10007 | GAME_TYPE_INVALID | 없는 게임 종류 (`NONE` 포함) |
+| 10008 | ROOM_NOT_FOUND | 없는 방에 참가를 요청함 (이미 없어진 방 포함) |
+| 10009 | ROOM_PLAYING | 게임 중인 방에 참가를 요청함 |
+| 10010 | ROOM_FULL | 인원이 가득 찬 방에 참가를 요청함 |
+| 10011 | NOT_IN_ROOM | 방에 없는데 방 안에서 하는 요청(방 나가기)을 보냄 |
 
 `.proto`에서는 `ERROR_CODE_` 접두사를 붙인다 (예: `ERROR_CODE_NICKNAME_INVALID`).
 
@@ -230,6 +315,7 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 
 | 날짜 | 변경 내용 | 영향 받는 쪽 |
 |---|---|---|
+| 2026-12-12 | 방 참가(RoomJoinReq/Res, 0x0105~0x0106), 방 나가기(RoomLeaveReq/Res, 0x0201~0x0202), 방 알림(RoomJoinNtf, RoomLeaveNtf, RoomCloseNtf, 0x0203~0x0205) 추가 (`room.proto` 새 파일). 에러 코드 ROOM_NOT_FOUND·ROOM_PLAYING·ROOM_FULL·NOT_IN_ROOM(10008~10011) 추가. 방장이 나가면 남은 사람에게 RoomCloseNtf를 보내도록 확정 | 서버, 클라이언트 (C# 재생성 필요) |
 | 2026-12-12 | 방 목록(RoomListReq/Res, 0x0101~0x0102), 방 만들기(RoomCreateReq/Res, 0x0103~0x0104) 추가 (`lobby.proto` 새 파일: RoomInfo, RoomState). `GameType` 추가(6장). 에러 코드 번호를 10001부터로 변경 (기존 1~3 → 10001~10003), NOT_LOGGED_IN·ALREADY_IN_ROOM·ROOM_TITLE_INVALID·GAME_TYPE_INVALID 추가. 로그인 전 요청 처리 규칙(4장 공통 처리 규칙) 추가 | 서버, 클라이언트 (C# 재생성 필요. 에러 코드는 이름으로만 비교하면 코드 수정 없음) |
 | 2026-12-10 | 닉네임 규칙 참조 위치를 README에서 docs/screens.md로 수정 (common.proto 주석 포함). 프로토콜 변경 없음 | 클라이언트 (C# 재생성 시 주석만 변경) |
 | 2026-12-09 | 첫 `.proto` 추가 (`common.proto`, `login.proto`): LoginReq/LoginRes, PacketId, ErrorCode. 에러 코드 0번 이름을 `OK`에서 `NONE`으로 변경 | 서버, 클라이언트 |
