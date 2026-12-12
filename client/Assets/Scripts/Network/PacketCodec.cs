@@ -18,6 +18,8 @@ namespace Boardgame.Network
         private static readonly Dictionary<PacketId, MessageParser> Parsers = new Dictionary<PacketId, MessageParser>
         {
             [PacketId.LoginRes] = LoginRes.Parser,
+            [PacketId.RoomListRes] = RoomListRes.Parser,
+            [PacketId.RoomCreateRes] = RoomCreateRes.Parser,
         };
 
         /// <summary>헤더 6byte를 필드별로 읽는다.</summary>

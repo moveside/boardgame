@@ -1,4 +1,5 @@
 using System;
+using Boardgame.Common;
 using Boardgame.Network;
 using Boardgame.Protocol;
 using TMPro;
@@ -55,6 +56,11 @@ namespace Boardgame.Login
             }
 
             ShowGuide();
+            string returnMessage = SceneFlow.TakeLoginMessage(); // 로비나 방에서 연결이 끊겨 돌아온 경우
+            if (!string.IsNullOrEmpty(returnMessage))
+            {
+                ShowMessage(returnMessage);
+            }
             RefreshInteractable();
         }
 
@@ -169,7 +175,7 @@ namespace Boardgame.Login
                     RefreshInteractable();
                     ShowMessage($"{requestedNickname} 님, 입장했어요!");
                     Debug.Log($"[Login] 로그인 성공: {requestedNickname}");
-                    // 로비 화면이 생기면 여기서 로비로 넘어간다.
+                    SceneFlow.GoToLobby();
                     break;
                 case ErrorCode.NicknameDuplicate:
                     ShowMessage("이미 접속 중인 닉네임이에요. 다른 닉네임을 입력해 주세요.");
