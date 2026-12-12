@@ -8,7 +8,9 @@
     python3 server/tools/test_client.py dispatch                 # packetId별 분배, 파싱 실패
     python3 server/tools/test_client.py login                    # 로그인 처리, 닉네임 규칙
     python3 server/tools/test_client.py room                     # 방 목록, 만들기, 참가, 나가기, 알림
-    python3 server/tools/test_client.py framing dispatch login room   # 여러 묶음을 차례로 실행
+    python3 server/tools/test_client.py omok                     # 게임 시작, 포인트오목 진행
+    python3 server/tools/test_client.py omok_timeout             # 포인트오목 제한 시간 (1분 넘게 걸림)
+    python3 server/tools/test_client.py framing dispatch login room omok   # 여러 묶음을 차례로 실행
 
 클라이언트가 직접 확인할 수 있는 것(연결 유지/끊김, 응답 결과 코드)은 PASS/FAIL로 표시한다.
 서버가 어떻게 해석했는지는 "서버 로그 기대값"과 서버 출력을 비교한다.
@@ -39,6 +41,17 @@ PACKET_ID_ROOM_LEAVE_RES = 0x0202
 PACKET_ID_ROOM_JOIN_NTF = 0x0203
 PACKET_ID_ROOM_LEAVE_NTF = 0x0204
 PACKET_ID_ROOM_CLOSE_NTF = 0x0205
+PACKET_ID_GAME_START_REQ = 0x0206
+PACKET_ID_GAME_START_RES = 0x0207
+PACKET_ID_OMOK_START_NTF = 0x1001  # PointOmokStartNtf. 아래도 이름에서 Point를 줄였다
+PACKET_ID_OMOK_TURN_NTF = 0x1002
+PACKET_ID_OMOK_SELECT_REQ = 0x1003
+PACKET_ID_OMOK_SELECT_RES = 0x1004
+PACKET_ID_OMOK_SELECT_NTF = 0x1005
+PACKET_ID_OMOK_BID_REQ = 0x1006
+PACKET_ID_OMOK_BID_RES = 0x1007
+PACKET_ID_OMOK_RESULT_NTF = 0x1008
+PACKET_ID_OMOK_END_NTF = 0x1009
 PACKET_ID_UNUSED = 0x7FFF  # 테스트용. 정의되지 않은 ID
 
 # ErrorCode. PROTOCOL.md 5장과 일치시킨다.
@@ -55,6 +68,13 @@ ERROR_NAMES = {
     10009: "ROOM_PLAYING",
     10010: "ROOM_FULL",
     10011: "NOT_IN_ROOM",
+    10012: "NOT_HOST",
+    10013: "NOT_ENOUGH_PLAYERS",
+    10014: "GAME_NOT_PLAYING",
+    10015: "GAME_PHASE_INVALID",
+    10016: "NOT_SELECTOR",
+    10017: "CELL_INVALID",
+    10018: "POINT_INVALID",
 }
 
 # GameType. PROTOCOL.md 6장과 일치시킨다.
@@ -63,6 +83,12 @@ GAME_TYPE_POINT_OMOK = 1
 
 # RoomState. PROTOCOL.md 4장 RoomInfo와 일치시킨다.
 ROOM_STATE_NAMES = {0: "NONE", 1: "WAITING", 2: "PLAYING"}
+
+# PointOmokStone, PointOmokEndReason. PROTOCOL.md 4장 "포인트오목 진행"과 일치시킨다.
+BLACK = 1
+WHITE = 2
+STONE_NAMES = {0: "NONE", BLACK: "BLACK", WHITE: "WHITE"}
+END_REASON_NAMES = {0: "NONE", 1: "FIVE", 2: "NO_SPACE", 3: "OPPONENT_LEFT"}
 
 # 형식이 깨진 LoginReq: 길이는 5라고 해 놓고 실제 내용은 2byte뿐
 LOGIN_REQ_BROKEN = b"\x0a\x05hi"
@@ -118,6 +144,21 @@ def encode_string_field(number: int, value: str | bytes) -> bytes:
     if not data:
         return b""
     return encode_varint(number << 3 | 2) + encode_varint(len(data)) + data
+
+
+def encode_bytes_field(number: int, data: bytes) -> bytes:
+    """하위 메시지나 packed 목록 필드(wire type 2). 내용이 비어 있어도 보낸다 (예: 칸 (0, 0))."""
+    return encode_varint(number << 3 | 2) + encode_varint(len(data)) + data
+
+
+def decode_packed(data: bytes) -> list[int]:
+    """packed repeated varint 필드의 내용을 읽는다."""
+    values = []
+    pos = 0
+    while pos < len(data):
+        value, pos = decode_varint(data, pos)
+        values.append(value)
+    return values
 
 
 def parse_fields(body: bytes) -> dict[int, list[int | bytes]]:
@@ -272,6 +313,92 @@ def read_room_close_ntf(sock: socket.socket) -> str:
     """RoomCloseNtf를 받는다. 필드가 없으므로 받았다는 표시만 돌려준다."""
     body = recv_expected(sock, PACKET_ID_ROOM_CLOSE_NTF, "RoomCloseNtf")
     return f"받음 (body {len(body)}byte)"
+
+
+def game_start(sock: socket.socket) -> str:
+    """GameStartReq를 보내고 GameStartRes의 result 이름을 돌려준다."""
+    sock.sendall(make_packet(PACKET_ID_GAME_START_REQ))
+    body = recv_expected(sock, PACKET_ID_GAME_START_RES, "GameStartRes")
+    return error_name(field_int(parse_fields(body), 1))
+
+
+# 포인트오목. 칸은 (x, y), 돌은 BLACK/WHITE로 다룬다.
+
+Cell = tuple[int, int]
+
+
+def parse_cell(body: bytes) -> Cell:
+    fields = parse_fields(body)
+    return field_int(fields, 1), field_int(fields, 2)
+
+
+def omok_select(sock: socket.socket, turn: int, cells: list[Cell]) -> str:
+    """PointOmokSelectReq를 보내고 PointOmokSelectRes의 result 이름을 돌려준다."""
+    body = encode_varint_field(1, turn)
+    for x, y in cells:
+        body += encode_bytes_field(2, encode_varint_field(1, x) + encode_varint_field(2, y))
+    sock.sendall(make_packet(PACKET_ID_OMOK_SELECT_REQ, body))
+    res = recv_expected(sock, PACKET_ID_OMOK_SELECT_RES, "PointOmokSelectRes")
+    return error_name(field_int(parse_fields(res), 1))
+
+
+def omok_bid(sock: socket.socket, turn: int, points: list[int]) -> str:
+    """PointOmokBidReq를 보내고 PointOmokBidRes의 result 이름을 돌려준다."""
+    packed = b"".join(encode_varint(point) for point in points)
+    body = encode_varint_field(1, turn) + encode_bytes_field(2, packed)
+    sock.sendall(make_packet(PACKET_ID_OMOK_BID_REQ, body))
+    res = recv_expected(sock, PACKET_ID_OMOK_BID_RES, "PointOmokBidRes")
+    return error_name(field_int(parse_fields(res), 1))
+
+
+def only_fields(fields: dict, allowed: set[int], name: str) -> dict:
+    """정해진 필드만 있는지 본다. 상대의 포인트 같은 정보가 새로 섞이면 시나리오가 실패한다."""
+    if extra := set(fields) - allowed:
+        raise RuntimeError(f"{name}에 정해지지 않은 필드가 있음: {sorted(extra)}")
+    return fields
+
+
+def read_omok_start_ntf(sock: socket.socket) -> tuple[int, str]:
+    """(내 돌 색, 상대 닉네임)."""
+    body = recv_expected(sock, PACKET_ID_OMOK_START_NTF, "PointOmokStartNtf")
+    fields = only_fields(parse_fields(body), {1, 2}, "PointOmokStartNtf")
+    return field_int(fields, 1), field_str(fields, 2)
+
+
+@dataclass
+class OmokTurn:
+    turn: int
+    selector: int
+    my_points: int
+    time_limit: int
+
+
+def read_omok_turn_ntf(sock: socket.socket) -> OmokTurn:
+    body = recv_expected(sock, PACKET_ID_OMOK_TURN_NTF, "PointOmokTurnNtf")
+    fields = only_fields(parse_fields(body), {1, 2, 3, 4}, "PointOmokTurnNtf")
+    return OmokTurn(*(field_int(fields, number) for number in (1, 2, 3, 4)))
+
+
+def read_omok_select_ntf(sock: socket.socket) -> tuple[int, list[Cell], int]:
+    """(턴 번호, 공개된 칸, 제한 시간)."""
+    body = recv_expected(sock, PACKET_ID_OMOK_SELECT_NTF, "PointOmokSelectNtf")
+    fields = only_fields(parse_fields(body), {1, 2, 3}, "PointOmokSelectNtf")
+    return field_int(fields, 1), [parse_cell(b) for b in fields.get(2, [])], field_int(fields, 3)
+
+
+def read_omok_result_ntf(sock: socket.socket) -> tuple[int, list[int]]:
+    """(턴 번호, 놓인 돌 3개)."""
+    body = recv_expected(sock, PACKET_ID_OMOK_RESULT_NTF, "PointOmokResultNtf")
+    fields = only_fields(parse_fields(body), {1, 2}, "PointOmokResultNtf")
+    return field_int(fields, 1), decode_packed(fields.get(2, [b""])[-1])
+
+
+def read_omok_end_ntf(sock: socket.socket) -> tuple[str, str, list[list[Cell]]]:
+    """(이긴 돌 색 이름, 끝난 이유 이름, 오목이 된 줄)."""
+    body = recv_expected(sock, PACKET_ID_OMOK_END_NTF, "PointOmokEndNtf")
+    fields = only_fields(parse_fields(body), {1, 2, 3}, "PointOmokEndNtf")
+    lines = [[parse_cell(c) for c in parse_fields(line).get(1, [])] for line in fields.get(3, [])]
+    return STONE_NAMES[field_int(fields, 1)], END_REASON_NAMES[field_int(fields, 2)], lines
 
 
 def connection_state(sock: socket.socket, wait: float) -> str:
@@ -673,7 +800,7 @@ def room_host_disconnect(s: Scenario):
     s.expect_log(f"방장이 나가 방 {room.room_id} 삭제 (방 <개수>개)")
 
 
-# 방 참가, 나가기. ROOM_PLAYING은 방을 "게임 중"으로 바꾸는 패킷이 생기면 추가한다.
+# 방 참가, 나가기. ROOM_PLAYING은 omok 묶음에서 본다.
 
 
 def create_room(s: Scenario, host_nickname: str) -> tuple[socket.socket, RoomInfo]:
@@ -803,6 +930,375 @@ def room_host_disconnect_with_guest(s: Scenario):
     s.expect_log(f"방장이 나가 방 {room.room_id} 삭제 (방 <개수>개)")
 
 
+# ===== omok 시나리오 =====
+# 규칙은 docs/games/point-omok.md. 승패 판정은 단위 테스트(server/tests)에서 자세히 보고,
+# 여기서는 패킷의 순서와 결과 코드, 방 상태를 본다.
+
+
+class OmokGame:
+    """두 사람이 시작한 포인트오목 한 판. 첫 선이 무작위이므로 연결을 돌 색으로 찾는다."""
+
+    def __init__(self, host: socket.socket, guest: socket.socket):
+        """방장이 시작을 요청하고 두 사람의 시작 알림과 첫 턴 알림까지 읽는다."""
+        result = game_start(host)
+        if result != "NONE":
+            raise RuntimeError(f"준비 단계 게임 시작 실패: {result}")
+        self.host_stone, self.guest_name = read_omok_start_ntf(host)
+        self.guest_stone, self.host_name = read_omok_start_ntf(guest)
+        if {self.host_stone, self.guest_stone} != {BLACK, WHITE}:
+            raise RuntimeError(f"돌 색이 잘못됨: {self.host_stone}, {self.guest_stone}")
+        self.socks = {self.host_stone: host, self.guest_stone: guest}
+        self.read_turn()
+
+    def read_turn(self) -> None:
+        """두 사람의 PointOmokTurnNtf를 읽는다. 포인트를 뺀 내용은 서로 같아야 한다."""
+        turns = {stone: read_omok_turn_ntf(sock) for stone, sock in self.socks.items()}
+        black, white = turns[BLACK], turns[WHITE]
+        if (black.turn, black.selector, black.time_limit) != (
+            white.turn, white.selector, white.time_limit
+        ):
+            raise RuntimeError(f"두 사람의 턴 알림이 다름: {black}, {white}")
+        self.turn, self.selector, self.time_limit = black.turn, black.selector, black.time_limit
+        self.points = {BLACK: black.my_points, WHITE: white.my_points}
+
+    def select(self, cells: list[Cell]) -> None:
+        """이번 턴의 선이 칸을 고르고, 두 사람이 같은 알림을 받는지 본다."""
+        result = omok_select(self.socks[self.selector], self.turn, cells)
+        if result != "NONE":
+            raise RuntimeError(f"칸 선택 실패: {result}")
+        for sock in self.socks.values():
+            turn, opened, _ = read_omok_select_ntf(sock)
+            if (turn, opened) != (self.turn, cells):
+                raise RuntimeError(f"공개된 칸이 다름: 턴 {turn}, {opened}")
+
+    def bid(self, black: list[int], white: list[int]) -> list[int]:
+        """두 사람이 포인트를 걸고 놓인 돌을 돌려준다."""
+        for stone, points in ((BLACK, black), (WHITE, white)):
+            result = omok_bid(self.socks[stone], self.turn, points)
+            if result != "NONE":
+                raise RuntimeError(f"포인트 제시 실패: {STONE_NAMES[stone]} {points} → {result}")
+        return self.read_result()
+
+    def read_result(self) -> list[int]:
+        results = [read_omok_result_ntf(sock) for sock in self.socks.values()]
+        if results[0] != results[1] or results[0][0] != self.turn:
+            raise RuntimeError(f"두 사람의 턴 결과가 다름: {results}")
+        return results[0][1]
+
+    def place(self, cells: list[Cell], stones: list[int]) -> None:
+        """원하는 색의 돌이 놓이도록 한 턴을 진행한다. 다음 턴 알림이나 종료 알림은 읽지 않는다."""
+        self.select(cells)
+        placed = self.bid(
+            [2 if stone == BLACK else 1 for stone in stones],
+            [2 if stone == WHITE else 1 for stone in stones],
+        )
+        if placed != stones:
+            raise RuntimeError(f"놓인 돌이 다름: {placed} (기대값 {stones})")
+
+    def read_end(self) -> tuple[str, str, list[list[Cell]]]:
+        ends = [read_omok_end_ntf(sock) for sock in self.socks.values()]
+        if ends[0] != ends[1]:
+            raise RuntimeError(f"두 사람의 종료 알림이 다름: {ends}")
+        return ends[0]
+
+
+def play_black_five(game: OmokGame) -> None:
+    """흑이 맨 위 줄 (0,0)~(4,0)을 채워 3턴에 이긴다. 종료 알림은 읽지 않는다."""
+    game.place([(0, 0), (1, 0), (2, 0)], [BLACK, BLACK, BLACK])
+    game.read_turn()
+    game.place([(0, 9), (1, 9), (2, 9)], [WHITE, WHITE, WHITE])
+    game.read_turn()
+    game.place([(3, 0), (4, 0), (5, 0)], [BLACK, BLACK, WHITE])
+
+
+def room_state(room: RoomInfo, sock: socket.socket) -> str:
+    return next((r.state for r in room_list(sock)[1] if r.room_id == room.room_id), "없음")
+
+
+def omok_start_fail(s: Scenario):
+    stranger = s.connect()
+    s.check("로그인 전", game_start(stranger), "NOT_LOGGED_IN")
+    host, room = create_room(s, "osfhost")
+    guest = s.connect_logged_in("osfguest")
+    s.check("로비에서", game_start(guest), "NOT_IN_ROOM")
+    s.check("방장 혼자", game_start(host), "NOT_ENOUGH_PLAYERS")
+    room_join(guest, room.room_id)
+    read_room_join_ntf(host)
+    s.check("방장이 아닌 사람", game_start(guest), "NOT_HOST")
+    s.check("실패한 뒤 방 상태", room_state(room, host), "WAITING")
+    OmokGame(host, guest)
+    s.check("게임 중에 다시 시작", game_start(host), "ROOM_PLAYING")
+    s.check("게임 중에 방장이 아닌 사람 (게임 중보다 먼저 판정)", game_start(guest), "NOT_HOST")
+    s.expect_open(guest)
+    s.expect_log("게임 시작 실패: result=ERROR_CODE_NOT_ENOUGH_PLAYERS")
+
+
+def omok_start(s: Scenario):
+    host, guest, room = create_full_room(s, "osthost", "ostguest")
+    late = s.connect_logged_in("ostlate")
+    game = OmokGame(host, guest)
+    s.check("상대 닉네임", f"{game.guest_name}, {game.host_name}", "ostguest, osthost")
+    s.check("첫 턴", f"턴 {game.turn}, 선 {STONE_NAMES[game.selector]}", "턴 1, 선 BLACK")
+    s.check("첫 턴 포인트", str(list(game.points.values())), "[10, 10]")
+    s.check("칸 선택 제한 시간", str(game.time_limit), "30")
+    s.check("방 목록의 상태", room_state(room, late), "PLAYING")
+    s.check("게임 중인 방에 참가", room_join(late, room.room_id)[0], "ROOM_PLAYING")
+    s.expect_open(host)
+    s.expect_open(guest)
+    black, white = ("osthost", "ostguest") if game.host_stone == BLACK else ("ostguest", "osthost")
+    s.expect_log(f'[방 {room.room_id}] 포인트오목 시작: 흑="{black}", 백="{white}"')
+
+
+def omok_random_first(s: Scenario):
+    # 20판 모두 한쪽만 흑일 확률은 약 50만분의 1이다.
+    host, guest, room = create_full_room(s, "orfhost", "orfguest")
+    host_black = 0
+    for _ in range(20):
+        game = OmokGame(host, guest)
+        host_black += game.host_stone == BLACK
+        room_leave(guest)
+        read_omok_end_ntf(host)
+        read_room_leave_ntf(host)
+        room_join(guest, room.room_id)
+        read_room_join_ntf(host)
+    print(f"          20판 중 방장이 흑: {host_black}판")
+    s.check("두 사람 모두 첫 선이 나옴", str(0 < host_black < 20), "True")
+
+
+def omok_not_playing(s: Scenario):
+    cells = [(0, 0), (1, 0), (2, 0)]
+    sock = s.connect()
+    s.check("로그인 전 칸 선택", omok_select(sock, 1, cells), "NOT_LOGGED_IN")
+    s.check("로그인 전 포인트 제시", omok_bid(sock, 1, [1, 1, 1]), "NOT_LOGGED_IN")
+    login(sock, "onplobby")
+    s.check("로비에서 칸 선택", omok_select(sock, 1, cells), "NOT_IN_ROOM")
+    s.check("로비에서 포인트 제시", omok_bid(sock, 1, [1, 1, 1]), "NOT_IN_ROOM")
+    host, _, _ = create_full_room(s, "onphost", "onpguest")
+    s.check("시작 전 칸 선택", omok_select(host, 1, cells), "GAME_NOT_PLAYING")
+    s.check("시작 전 포인트 제시", omok_bid(host, 1, [1, 1, 1]), "GAME_NOT_PLAYING")
+    s.expect_open(host)
+
+
+def omok_select_fail(s: Scenario):
+    host, guest, _ = create_full_room(s, "oslhost", "oslguest")
+    game = OmokGame(host, guest)
+    black, white = game.socks[BLACK], game.socks[WHITE]
+    row = [(0, 0), (1, 0), (2, 0)]
+    s.check("지난 턴 번호", omok_select(black, 0, row), "GAME_PHASE_INVALID")
+    s.check("다음 턴 번호", omok_select(black, 2, row), "GAME_PHASE_INVALID")
+    s.check("칸 선택 단계에 포인트 제시", omok_bid(black, 1, [1, 1, 1]), "GAME_PHASE_INVALID")
+    s.check("선이 아닌 사람", omok_select(white, 1, row), "NOT_SELECTOR")
+    for note, cells in (
+        ("칸 없음", []),
+        ("2칸", row[:2]),
+        ("4칸", row + [(3, 0)]),
+        ("같은 칸", [(0, 0)] * 3),
+        ("떨어진 칸", [(0, 0), (1, 0), (3, 0)]),
+        ("꺾인 칸", [(0, 0), (1, 0), (1, 1)]),
+        ("판 밖", [(17, 0), (18, 0), (19, 0)]),
+        ("아주 큰 값", [(0xFFFFFFFF, 0), (0, 0), (1, 0)]),
+    ):
+        s.check(f"고를 수 없는 칸 ({note})", omok_select(black, 1, cells), "CELL_INVALID")
+    s.expect_open(white)  # 실패한 선택은 상대에게 알리지 않는다
+
+    game.select([(2, 0), (0, 0), (1, 0)])  # 순서가 섞여도 된다
+    s.check("고른 뒤 다시 선택", omok_select(black, 1, row), "GAME_PHASE_INVALID")
+    s.check("놓인 돌", str(game.bid([2, 2, 2], [1, 1, 1])), str([BLACK] * 3))
+    game.read_turn()
+    s.check("다음 턴의 선", STONE_NAMES[game.selector], "WHITE")
+    s.check("이전 선이 선택", omok_select(black, 2, [(5, 5), (6, 5), (7, 5)]), "NOT_SELECTOR")
+    s.check("돌이 있는 칸", omok_select(white, 2, [(2, 0), (3, 0), (4, 0)]), "CELL_INVALID")
+
+
+def omok_bid_fail(s: Scenario):
+    host, guest, _ = create_full_room(s, "obdhost", "obdguest")
+    game = OmokGame(host, guest)
+    game.select([(0, 0), (1, 0), (2, 0)])
+    black, white = game.socks[BLACK], game.socks[WHITE]
+    s.check("다른 턴 번호", omok_bid(black, 2, [1, 1, 1]), "GAME_PHASE_INVALID")
+    for note, points in (
+        ("없음", []),
+        ("2개", [5, 5]),
+        ("4개", [1, 1, 1, 1]),
+        ("0포인트 칸", [0, 5, 5]),
+        ("합계 11", [5, 5, 1]),
+        ("32비트로 더하면 2가 되는 값", [0xFFFFFFFF, 1, 2]),
+    ):
+        s.check(f"걸 수 없는 포인트 ({note})", omok_bid(black, 1, points), "POINT_INVALID")
+    s.check("실패한 뒤 정상 제시", omok_bid(black, 1, [4, 3, 3]), "NONE")
+    s.check("제시한 뒤 변경", omok_bid(black, 1, [1, 1, 1]), "GAME_PHASE_INVALID")
+    s.expect_open(white)  # 상대가 걸었다는 것도 알리지 않는다
+    s.check("상대가 제시", omok_bid(white, 1, [1, 4, 3]), "NONE")
+    # 마지막 칸은 포인트가 같으므로 선(흑)이 아닌 백이 놓는다.
+    s.check("놓인 돌 (처음 건 포인트 기준)", str(game.read_result()), str([BLACK, WHITE, WHITE]))
+
+
+def omok_points(s: Scenario):
+    host, guest, _ = create_full_room(s, "optshost", "optsguest")
+    game = OmokGame(host, guest)
+    history = [(game.points[BLACK], game.points[WHITE])]
+    # 흑은 매번 최소(3)만, 백은 10 → 모두, 10 → 5포인트, 12 → 모두 쓴다.
+    for row, white in enumerate(([5, 4, 1], [2, 2, 1], [6, 5, 1])):
+        game.select([(0, row * 2), (1, row * 2), (2, row * 2)])
+        game.bid([1, 1, 1], white)
+        game.read_turn()
+        history.append((game.points[BLACK], game.points[WHITE]))
+    s.check("턴마다 가진 포인트 (흑, 백)", str(history), "[(10, 10), (13, 10), (15, 12), (16, 10)]")
+    # 이월된 포인트까지 쓸 수 있고, 그보다 많이는 걸 수 없다.
+    game.select([(0, 10), (1, 10), (2, 10)])
+    s.check("흑 16포인트에서 17", omok_bid(game.socks[BLACK], game.turn, [15, 1, 1]), "POINT_INVALID")
+    s.check("흑 16포인트에서 16", omok_bid(game.socks[BLACK], game.turn, [14, 1, 1]), "NONE")
+    s.check("백 10포인트에서 11", omok_bid(game.socks[WHITE], game.turn, [9, 1, 1]), "POINT_INVALID")
+
+
+def omok_tie(s: Scenario):
+    host, guest, _ = create_full_room(s, "otiehost", "otieguest")
+    game = OmokGame(host, guest)
+    for row, expected in ((0, WHITE), (2, BLACK)):  # 흑이 선이면 백, 백이 선이면 흑
+        game.select([(0, row), (1, row), (2, row)])
+        s.check(f"선 {STONE_NAMES[game.selector]}, 포인트가 모두 같음",
+                str(game.bid([1, 2, 3], [1, 2, 3])), str([expected] * 3))
+        game.read_turn()
+
+
+def omok_win_and_rematch(s: Scenario):
+    host, guest, room = create_full_room(s, "owinhost", "owinguest")
+    game = OmokGame(host, guest)
+    play_black_five(game)
+    winner, reason, lines = game.read_end()
+    s.check("승자와 이유", f"{winner}, {reason}", "BLACK, FIVE")
+    s.check("오목이 된 줄", str(lines), str([[(x, 0) for x in range(5)]]))
+    s.check("끝난 뒤 방 상태", room_state(room, host), "WAITING")
+    s.check("끝난 뒤 칸 선택", omok_select(host, 4, [(0, 5), (1, 5), (2, 5)]), "GAME_NOT_PLAYING")
+
+    again = OmokGame(host, guest)
+    s.check("재대결 첫 턴", f"턴 {again.turn}, 포인트 {list(again.points.values())}", "턴 1, 포인트 [10, 10]")
+    play_black_five(again)  # 판이 비워지지 않았으면 같은 칸을 고를 수 없다
+    s.check("재대결 승자", again.read_end()[0], "BLACK")
+
+    # 끝난 뒤에 나가면 종료 알림 없이 방 알림만 온다.
+    s.check("끝난 뒤 나가기", room_leave(guest), "NONE")
+    s.check("방장이 받은 RoomLeaveNtf", read_room_leave_ntf(host), "owinguest")
+    s.expect_log(f"[방 {room.room_id}] 포인트오목 종료: 턴 3, 승자=흑, "
+                 "reason=POINT_OMOK_END_REASON_FIVE")
+
+
+def omok_overline(s: Scenario):
+    host, guest, _ = create_full_room(s, "osixhost", "osixguest")
+    game = OmokGame(host, guest)
+    game.place([(0, 0), (1, 0), (2, 0)], [BLACK] * 3)
+    game.read_turn()
+    game.place([(0, 9), (1, 9), (2, 9)], [WHITE] * 3)
+    game.read_turn()
+    game.place([(3, 0), (4, 0), (5, 0)], [BLACK] * 3)
+    game.read_turn()  # 종료 알림이 오면 예외가 난다
+    s.check("6개가 이어진 뒤", f"턴 {game.turn} 계속", "턴 4 계속")
+
+
+def omok_guest_leave(s: Scenario):
+    host, guest, room = create_full_room(s, "oglhost", "oglguest")
+    game = OmokGame(host, guest)
+    game.select([(0, 0), (1, 0), (2, 0)])
+    s.check("게임 중 RoomLeaveRes", room_leave(guest), "NONE")
+    winner, reason, lines = read_omok_end_ntf(host)
+    s.check("남은 사람의 종료 알림", f"{winner}, {reason}, {lines}",
+            f"{STONE_NAMES[game.host_stone]}, OPPONENT_LEFT, []")
+    s.check("이어서 받은 RoomLeaveNtf", read_room_leave_ntf(host), "oglguest")
+    s.expect_open(guest)  # 나간 본인은 종료 알림을 받지 않는다
+    s.check("방 상태", room_state(room, host), "WAITING")
+    s.check("혼자 남아 시작", game_start(host), "NOT_ENOUGH_PLAYERS")
+    late = s.connect_logged_in("ogllate")
+    s.check("다른 사람 참가", room_join(late, room.room_id)[0], "NONE")
+    read_room_join_ntf(host)
+    s.check("새 사람과 시작", f"턴 {OmokGame(host, late).turn}", "턴 1")
+
+
+def omok_host_leave(s: Scenario):
+    host, guest, room = create_full_room(s, "ohlhost", "ohlguest")
+    game = OmokGame(host, guest)
+    s.check("게임 중 RoomLeaveRes", room_leave(host), "NONE")
+    winner, reason, _ = read_omok_end_ntf(guest)
+    s.check("남은 사람의 종료 알림", f"{winner}, {reason}",
+            f"{STONE_NAMES[game.guest_stone]}, OPPONENT_LEFT")
+    s.check("이어서 받은 RoomCloseNtf", read_room_close_ntf(guest), "받음 (body 0byte)")
+    s.expect_open(host)
+    s.check("방 상태", room_state(room, guest), "없음")
+    s.check("남은 사람이 새 방 만들기", room_create(guest, "두번째 방")[0], "NONE")
+
+
+def omok_disconnect(s: Scenario):
+    for name, leaver in (("참가자", "guest"), ("방장", "host")):
+        prefix = f"od{leaver[0]}"
+        host, guest, _ = create_full_room(s, f"{prefix}host", f"{prefix}guest")
+        game = OmokGame(host, guest)
+        game.select([(0, 0), (1, 0), (2, 0)])
+        gone, rest = (guest, host) if leaver == "guest" else (host, guest)
+        omok_bid(gone, game.turn, [1, 1, 1])
+        gone.close()
+        rest_stone = game.host_stone if leaver == "guest" else game.guest_stone
+        winner, reason, _ = read_omok_end_ntf(rest)
+        s.check(f"{name} 연결 종료, 종료 알림", f"{winner}, {reason}",
+                f"{STONE_NAMES[rest_stone]}, OPPONENT_LEFT")
+        if leaver == "guest":
+            s.check("이어서 받은 RoomLeaveNtf", read_room_leave_ntf(rest), f"{prefix}guest")
+        else:
+            s.check("이어서 받은 RoomCloseNtf", read_room_close_ntf(rest), "받음 (body 0byte)")
+
+
+# ===== omok_timeout 시나리오 =====
+
+
+def wait_packet(sock: socket.socket, seconds: float) -> float:
+    """패킷이 올 때까지 기다린 시간(초). 패킷은 읽지 않고 남겨 둔다. 안 오면 예외가 난다."""
+    start = time.monotonic()
+    sock.settimeout(seconds)
+    if not sock.recv(1, socket.MSG_PEEK):
+        raise ConnectionError("기다리는 동안 서버가 연결을 끊음")
+    return time.monotonic() - start
+
+
+def omok_timeout(s: Scenario):
+    # A: 칸 선택과 포인트 제시를 모두 시간 초과시킨다.
+    # B: 20초에 칸을 고른다. 지난 단계의 타이머가 남아 있으면 31초에 포인트 제시가 끝나 버린다.
+    a = OmokGame(*create_full_room(s, "otoahost", "otoaguest")[:2])
+    b = OmokGame(*create_full_room(s, "otobhost", "otobguest")[:2])
+    started = time.monotonic()
+    print("          칸 선택 시간 초과를 기다리는 중 (약 31초)")
+    time.sleep(20)
+    b.select([(0, 0), (1, 0), (2, 0)])
+
+    wait_packet(a.socks[BLACK], 15)
+    elapsed = time.monotonic() - started
+    s.check("칸 선택 시간 초과 (31초 안팎)", str(30 <= elapsed <= 33), "True")
+    opened = [read_omok_select_ntf(sock) for sock in a.socks.values()]
+    s.check("두 사람이 받은 칸이 같음", str(opened[0] == opened[1]), "True")
+    _, cells, limit = opened[0]
+    (x0, y0), (x1, y1), (x2, y2) = cells
+    straight = (x1 - x0, y1 - y0) == (x2 - x1, y2 - y1) and max(abs(x1 - x0), abs(y1 - y0)) == 1
+    s.check(f"서버가 고른 칸 {cells}이 한 줄로 붙어 있음", str(straight), "True")
+    s.check("포인트 제시 제한 시간", str(limit), "30")
+    s.check("늦게 온 칸 선택", omok_select(a.socks[BLACK], 1, [(0, 0), (1, 0), (2, 0)]),
+            "GAME_PHASE_INVALID")
+
+    s.check("흑만 포인트 제시", omok_bid(a.socks[BLACK], 1, [2, 2, 1]), "NONE")
+    bid_started = time.monotonic()
+    print("          포인트 제시 시간 초과를 기다리는 중 (약 31초)")
+    time.sleep(5)
+    s.expect_open(b.socks[BLACK])  # B의 포인트 제시는 아직 끝나면 안 된다
+    s.check("B 정상 진행", str(b.bid([2, 2, 2], [1, 1, 1])), str([BLACK] * 3))
+
+    wait_packet(a.socks[BLACK], 35)
+    elapsed = time.monotonic() - bid_started
+    s.check("포인트 제시 시간 초과 (31초 안팎)", str(30 <= elapsed <= 33), "True")
+    # 백은 1포인트씩 건 것으로 처리된다. 마지막 칸은 같으므로 선(흑)이 아닌 백이 놓는다.
+    s.check("놓인 돌", str(a.read_result()), str([BLACK, BLACK, WHITE]))
+    a.read_turn()
+    s.check("다음 턴 포인트 (흑 5 사용, 백 3 사용)", f"{a.points[BLACK]}, {a.points[WHITE]}", "12, 13")
+    s.check("늦게 온 포인트 제시", omok_bid(a.socks[WHITE], 1, [1, 1, 1]), "GAME_PHASE_INVALID")
+    s.expect_log("턴 1 칸 선택 시간 초과: 흑")
+    s.expect_log("턴 1 포인트 제시 시간 초과: 백")
+
+
 SCENARIOS = {
     "framing": [
         ("정상 패킷 1개", framing_single),
@@ -842,6 +1338,24 @@ SCENARIOS = {
         ("방에 없을 때 나가기", room_leave_not_in_room),
         ("참가자 연결 종료 시 알림", room_guest_disconnect),
         ("방장 연결 종료 시 남은 사람에게 알림", room_host_disconnect_with_guest),
+    ],
+    "omok": [
+        ("게임 시작 실패", omok_start_fail),
+        ("게임 시작과 방 상태", omok_start),
+        ("첫 선 무작위", omok_random_first),
+        ("게임 중이 아닐 때 요청", omok_not_playing),
+        ("칸 선택 판정", omok_select_fail),
+        ("포인트 제시 판정", omok_bid_fail),
+        ("포인트 이월", omok_points),
+        ("포인트가 같을 때", omok_tie),
+        ("오목 승리와 재대결", omok_win_and_rematch),
+        ("육목은 계속 진행", omok_overline),
+        ("게임 중 참가자가 나감", omok_guest_leave),
+        ("게임 중 방장이 나감", omok_host_leave),
+        ("게임 중 연결 종료", omok_disconnect),
+    ],
+    "omok_timeout": [
+        ("칸 선택과 포인트 제시 시간 초과", omok_timeout),
     ],
 }
 

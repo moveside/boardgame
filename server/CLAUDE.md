@@ -41,14 +41,22 @@ cmake --build server/build-gcc
 
 ## 테스트
 
+게임 규칙 단위 테스트 (서버를 띄우지 않고 실행, 소스는 `server/tests/`):
+
+```bash
+ctest --test-dir server/build --output-on-failure
+```
+
 서버를 실행해 둔 상태에서 레포 최상위에서:
 
 ```bash
-python3 server/tools/test_client.py framing dispatch login room
+python3 server/tools/test_client.py framing dispatch login room omok
 ```
 
 - 묶음: `framing`(패킷 경계, 크기 제한), `dispatch`(packetId 분배, 파싱 실패), `login`(로그인, 닉네임 규칙),
-  `room`(방 목록, 방 만들기, 방 제목 규칙, 방 참가·나가기와 알림). 하나만 골라 실행해도 된다.
+  `room`(방 목록, 방 만들기, 방 제목 규칙, 방 참가·나가기와 알림),
+  `omok`(게임 시작, 포인트오목 진행), `omok_timeout`(포인트오목 제한 시간). 하나만 골라 실행해도 된다.
+- `omok_timeout`은 실제 제한 시간을 기다려 1분 넘게 걸린다. 제한 시간이나 타이머를 고쳤을 때만 실행한다.
 - 결과 코드와 연결 유지/끊김은 클라이언트가 PASS/FAIL로 판정한다. 서버가 어떻게 해석했는지는 출력된 "서버 로그 기대값"과 서버 로그를 비교한다.
 - Python 3.10 이상, 표준 라이브러리만 쓴다. 패킷을 `.proto` 없이 직접 인코딩하므로 `.proto`를 바꾸면 테스트 클라이언트도 손으로 고친다.
 - 패킷이나 처리 규칙을 추가·변경하면 시나리오도 함께 추가·수정한다.
@@ -58,6 +66,8 @@ python3 server/tools/test_client.py framing dispatch login room
 - 포맷: `server/.clang-format` (LLVM 기반, 들여쓰기 4, 줄 길이 100). 수정한 파일은 clang-format 적용.
 - 경고: `-Wall -Wextra -Wpedantic` 경고 0개 유지.
 - 소스는 `server/src/` 아래에 둔다. 새 .cpp를 추가하면 CMakeLists.txt에도 추가.
+- 게임은 규칙(`point_omok`)과 진행(`point_omok_game`)으로 나눈다. 규칙은 네트워크와 proto를 쓰지 않고
+  단위 테스트로 시험한다.
 - 출력은 `std::print` / `std::println` 사용.
 
 ## Protobuf

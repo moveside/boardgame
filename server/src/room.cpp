@@ -31,6 +31,15 @@ bool isValidRoomTitle(std::string_view title) {
     return length >= kRoomTitleMinLength;
 }
 
+std::uint32_t minPlayers(boardgame::GameType gameType) {
+    switch (gameType) {
+    case boardgame::GAME_TYPE_POINT_OMOK:
+        return 2;
+    default:
+        return 0;
+    }
+}
+
 std::uint32_t maxPlayers(boardgame::GameType gameType) {
     switch (gameType) {
     case boardgame::GAME_TYPE_POINT_OMOK:

@@ -24,6 +24,7 @@ add_executable(boardgame-server
     src/packet.cpp
     src/packet_dispatcher.cpp
     src/point_omok.cpp
+    src/point_omok_game.cpp
     src/room.cpp
     src/server.cpp
     src/session.cpp

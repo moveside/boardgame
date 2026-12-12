@@ -3,6 +3,8 @@
 #include "lobby.pb.h"
 #include "login.pb.h"
 #include "packet_dispatcher.h"
+#include "point_omok.pb.h"
+#include "point_omok_game.h"
 #include "room.h"
 #include "room.pb.h"
 #include "session.h"
@@ -11,6 +13,7 @@
 #include <google/protobuf/message_lite.h>
 
 #include <cstdint>
+#include <expected>
 #include <map>
 #include <memory>
 #include <string>
@@ -39,12 +42,23 @@ class Server {
     void handleRoomJoinReq(Session &session, const boardgame::RoomJoinReq &req);
     boardgame::ErrorCode checkRoomJoin(const Session &session, std::uint32_t roomId) const;
     void handleRoomLeaveReq(Session &session, const boardgame::RoomLeaveReq &req);
+    void handleGameStartReq(Session &session, const boardgame::GameStartReq &req);
+    boardgame::ErrorCode checkGameStart(const Session &session) const;
+    void handlePointOmokSelectReq(Session &session, const boardgame::PointOmokSelectReq &req);
+    void handlePointOmokBidReq(Session &session, const boardgame::PointOmokBidReq &req);
+    // 세션이 하고 있는 포인트오목. 없으면 응답에 넣을 이유를 돌려준다.
+    std::expected<std::shared_ptr<PointOmokGame>, boardgame::ErrorCode>
+    findPointOmok(const Session &session) const;
 
     // ===== 방 =====
     void fillRoomInfo(const Room &room, boardgame::RoomInfo &info) const;
     // 방에 있는 모든 사람에게 같은 패킷을 보낸다.
     void sendToMembers(const Room &room, boardgame::PacketId id,
                        const google::protobuf::MessageLite &msg);
+    // 방에 있는 두 사람으로 포인트오목을 만든다. 시작 알림은 PointOmokGame::start가 보낸다.
+    std::shared_ptr<PointOmokGame> createPointOmok(const Room &room);
+    // 게임이 끝난 방을 대기 중으로 되돌린다.
+    void finishGame(std::uint32_t roomId);
     // 세션을 방에서 빼고 남은 사람에게 알린다. 방장이면 방을 없애고 남은 사람은 로비로 돌린다.
     // 방 나가기 요청과 연결 끊김이 함께 쓴다. 방에 없으면 무시한다.
     void leaveRoom(Session &session);

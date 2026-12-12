@@ -3,6 +3,7 @@
 #include "nickname.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <print>
 #include <ranges>
@@ -92,6 +93,21 @@ void Server::registerHandlers() {
         boardgame::PACKET_ID_ROOM_LEAVE_REQ,
         [this](Session &session, const boardgame::RoomLeaveReq &req) {
             handleRoomLeaveReq(session, req);
+        });
+    dispatcher_.on<boardgame::GameStartReq>(
+        boardgame::PACKET_ID_GAME_START_REQ,
+        [this](Session &session, const boardgame::GameStartReq &req) {
+            handleGameStartReq(session, req);
+        });
+    dispatcher_.on<boardgame::PointOmokSelectReq>(
+        boardgame::PACKET_ID_POINT_OMOK_SELECT_REQ,
+        [this](Session &session, const boardgame::PointOmokSelectReq &req) {
+            handlePointOmokSelectReq(session, req);
+        });
+    dispatcher_.on<boardgame::PointOmokBidReq>(
+        boardgame::PACKET_ID_POINT_OMOK_BID_REQ,
+        [this](Session &session, const boardgame::PointOmokBidReq &req) {
+            handlePointOmokBidReq(session, req);
         });
 }
 
@@ -265,6 +281,114 @@ void Server::handleRoomLeaveReq(Session &session, const boardgame::RoomLeaveReq 
     session.send(boardgame::PACKET_ID_ROOM_LEAVE_RES, res);
 }
 
+// 성공하면 방을 게임 중으로 바꾸고 게임을 시작한다. 재대결도 같은 요청을 쓴다.
+void Server::handleGameStartReq(Session &session, const boardgame::GameStartReq & /*req*/) {
+    const auto result = checkGameStart(session);
+
+    // 요청한 사람이 시작 알림보다 응답을 먼저 받게 한다.
+    boardgame::GameStartRes res;
+    res.set_result(result);
+    session.send(boardgame::PACKET_ID_GAME_START_RES, res);
+
+    if (result != boardgame::ERROR_CODE_NONE) {
+        std::println("[세션 {}] 게임 시작 실패: result={}", session.id(),
+                     boardgame::ErrorCode_Name(result));
+        return;
+    }
+    Room &room = rooms_.at(session.roomId());
+    room.state = boardgame::ROOM_STATE_PLAYING;
+    room.pointOmok = createPointOmok(room); // 지금은 게임 종류가 포인트오목뿐이다
+    room.pointOmok->start();
+}
+
+// PROTOCOL.md 4장 GameStartReq "서버 처리 순서"대로 판정한다.
+boardgame::ErrorCode Server::checkGameStart(const Session &session) const {
+    if (!session.isLoggedIn()) {
+        return boardgame::ERROR_CODE_NOT_LOGGED_IN;
+    }
+    if (!session.isInRoom()) {
+        return boardgame::ERROR_CODE_NOT_IN_ROOM;
+    }
+    const Room &room = rooms_.at(session.roomId());
+    if (room.hostSessionId != session.id()) {
+        return boardgame::ERROR_CODE_NOT_HOST;
+    }
+    if (room.state == boardgame::ROOM_STATE_PLAYING) {
+        return boardgame::ERROR_CODE_ROOM_PLAYING;
+    }
+    if (room.memberSessionIds.size() < minPlayers(room.gameType)) {
+        return boardgame::ERROR_CODE_NOT_ENOUGH_PLAYERS;
+    }
+    return boardgame::ERROR_CODE_NONE;
+}
+
+// ===== 포인트오목 =====
+// 로그인, 방, 게임 중인지는 여기서 보고, 나머지 판정과 응답은 PointOmokGame이 한다.
+
+void Server::handlePointOmokSelectReq(Session &session, const boardgame::PointOmokSelectReq &req) {
+    const auto game = findPointOmok(session); // 처리 중에 게임이 끝나도 없어지지 않게 들고 있는다
+    if (!game) {
+        std::println("[세션 {}] 칸 선택 실패: result={}", session.id(),
+                     boardgame::ErrorCode_Name(game.error()));
+        boardgame::PointOmokSelectRes res;
+        res.set_result(game.error());
+        session.send(boardgame::PACKET_ID_POINT_OMOK_SELECT_RES, res);
+        return;
+    }
+    (*game)->handleSelectReq(session.id(), req);
+}
+
+void Server::handlePointOmokBidReq(Session &session, const boardgame::PointOmokBidReq &req) {
+    const auto game = findPointOmok(session); // 처리 중에 게임이 끝나도 없어지지 않게 들고 있는다
+    if (!game) {
+        std::println("[세션 {}] 포인트 제시 실패: result={}", session.id(),
+                     boardgame::ErrorCode_Name(game.error()));
+        boardgame::PointOmokBidRes res;
+        res.set_result(game.error());
+        session.send(boardgame::PACKET_ID_POINT_OMOK_BID_RES, res);
+        return;
+    }
+    (*game)->handleBidReq(session.id(), req);
+}
+
+std::expected<std::shared_ptr<PointOmokGame>, boardgame::ErrorCode>
+Server::findPointOmok(const Session &session) const {
+    if (!session.isLoggedIn()) {
+        return std::unexpected(boardgame::ERROR_CODE_NOT_LOGGED_IN);
+    }
+    if (!session.isInRoom()) {
+        return std::unexpected(boardgame::ERROR_CODE_NOT_IN_ROOM);
+    }
+    const Room &room = rooms_.at(session.roomId());
+    if (!room.pointOmok) {
+        return std::unexpected(boardgame::ERROR_CODE_GAME_NOT_PLAYING);
+    }
+    return room.pointOmok;
+}
+
+std::shared_ptr<PointOmokGame> Server::createPointOmok(const Room &room) {
+    const auto memberAt = [&](std::size_t index) {
+        const auto id = room.memberSessionIds.at(index);
+        return PointOmokGame::Member{.sessionId = id, .nickname = sessions_.at(id)->nickname()};
+    };
+    return std::make_shared<PointOmokGame>(
+        acceptor_.get_executor(), room.id, std::array{memberAt(0), memberAt(1)},
+        [this](std::uint64_t sessionId, boardgame::PacketId id,
+               const google::protobuf::MessageLite &msg) {
+            if (const auto it = sessions_.find(sessionId); it != sessions_.end()) {
+                it->second->send(id, msg);
+            }
+        },
+        [this, roomId = room.id] { finishGame(roomId); });
+}
+
+void Server::finishGame(std::uint32_t roomId) {
+    if (const auto it = rooms_.find(roomId); it != rooms_.end()) {
+        it->second.state = boardgame::ROOM_STATE_WAITING;
+        it->second.pointOmok.reset();
+    }
+}
+
 // ===== 방 =====
 
 void Server::fillRoomInfo(const Room &room, boardgame::RoomInfo &info) const {
@@ -300,6 +424,11 @@ void Server::leaveRoom(Session &session) {
         return;
     }
     Room &room = it->second;
+    // 게임 중이면 남은 사람이 방 알림보다 게임 종료 알림을 먼저 받게 한다 (PROTOCOL.md
+    // RoomLeaveReq).
+    if (const auto game = room.pointOmok) {
+        game->leave(session.id()); // finishGame이 불려 방이 대기 중으로 돌아간다
+    }
     std::erase(room.memberSessionIds, session.id());
 
     if (room.hostSessionId == session.id()) {
