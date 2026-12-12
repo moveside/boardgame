@@ -4,9 +4,11 @@
 #include "login.pb.h"
 #include "packet_dispatcher.h"
 #include "room.h"
+#include "room.pb.h"
 #include "session.h"
 
 #include <asio.hpp>
+#include <google/protobuf/message_lite.h>
 
 #include <cstdint>
 #include <map>
@@ -34,10 +36,17 @@ class Server {
     void handleRoomCreateReq(Session &session, const boardgame::RoomCreateReq &req);
     boardgame::ErrorCode checkRoomCreate(const Session &session,
                                          const boardgame::RoomCreateReq &req) const;
+    void handleRoomJoinReq(Session &session, const boardgame::RoomJoinReq &req);
+    boardgame::ErrorCode checkRoomJoin(const Session &session, std::uint32_t roomId) const;
+    void handleRoomLeaveReq(Session &session, const boardgame::RoomLeaveReq &req);
 
     // ===== 방 =====
     void fillRoomInfo(const Room &room, boardgame::RoomInfo &info) const;
-    // 세션을 방에서 뺀다. 방장이면 방을 없애고 남은 사람은 로비로 돌린다. 방에 없으면 무시한다.
+    // 방에 있는 모든 사람에게 같은 패킷을 보낸다.
+    void sendToMembers(const Room &room, boardgame::PacketId id,
+                       const google::protobuf::MessageLite &msg);
+    // 세션을 방에서 빼고 남은 사람에게 알린다. 방장이면 방을 없애고 남은 사람은 로비로 돌린다.
+    // 방 나가기 요청과 연결 끊김이 함께 쓴다. 방에 없으면 무시한다.
     void leaveRoom(Session &session);
 
     asio::ip::tcp::acceptor acceptor_;

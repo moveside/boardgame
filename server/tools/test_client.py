@@ -7,7 +7,7 @@
     python3 server/tools/test_client.py framing                  # 패킷 나누기/합치기, 크기 제한
     python3 server/tools/test_client.py dispatch                 # packetId별 분배, 파싱 실패
     python3 server/tools/test_client.py login                    # 로그인 처리, 닉네임 규칙
-    python3 server/tools/test_client.py room                     # 방 목록, 방 만들기, 방 제목 규칙
+    python3 server/tools/test_client.py room                     # 방 목록, 만들기, 참가, 나가기, 알림
     python3 server/tools/test_client.py framing dispatch login room   # 여러 묶음을 차례로 실행
 
 클라이언트가 직접 확인할 수 있는 것(연결 유지/끊김, 응답 결과 코드)은 PASS/FAIL로 표시한다.
@@ -32,6 +32,13 @@ PACKET_ID_ROOM_LIST_REQ = 0x0101
 PACKET_ID_ROOM_LIST_RES = 0x0102
 PACKET_ID_ROOM_CREATE_REQ = 0x0103
 PACKET_ID_ROOM_CREATE_RES = 0x0104
+PACKET_ID_ROOM_JOIN_REQ = 0x0105
+PACKET_ID_ROOM_JOIN_RES = 0x0106
+PACKET_ID_ROOM_LEAVE_REQ = 0x0201
+PACKET_ID_ROOM_LEAVE_RES = 0x0202
+PACKET_ID_ROOM_JOIN_NTF = 0x0203
+PACKET_ID_ROOM_LEAVE_NTF = 0x0204
+PACKET_ID_ROOM_CLOSE_NTF = 0x0205
 PACKET_ID_UNUSED = 0x7FFF  # 테스트용. 정의되지 않은 ID
 
 # ErrorCode. PROTOCOL.md 5장과 일치시킨다.
@@ -44,6 +51,10 @@ ERROR_NAMES = {
     10005: "ALREADY_IN_ROOM",
     10006: "ROOM_TITLE_INVALID",
     10007: "GAME_TYPE_INVALID",
+    10008: "ROOM_NOT_FOUND",
+    10009: "ROOM_PLAYING",
+    10010: "ROOM_FULL",
+    10011: "NOT_IN_ROOM",
 }
 
 # GameType. PROTOCOL.md 6장과 일치시킨다.
@@ -231,6 +242,38 @@ def room_create(
     return error_name(field_int(fields, 1)), room
 
 
+def room_join(sock: socket.socket, room_id: int) -> tuple[str, RoomInfo | None, list[str]]:
+    """RoomJoinReq를 보내고 (result 이름, 들어간 방 정보 또는 None, 닉네임 목록)을 돌려준다."""
+    sock.sendall(make_packet(PACKET_ID_ROOM_JOIN_REQ, encode_varint_field(1, room_id)))
+    fields = parse_fields(recv_expected(sock, PACKET_ID_ROOM_JOIN_RES, "RoomJoinRes"))
+    room = parse_room_info(fields[2][-1]) if 2 in fields else None
+    members = [nickname.decode("utf-8") for nickname in fields.get(3, [])]
+    return error_name(field_int(fields, 1)), room, members
+
+
+def room_leave(sock: socket.socket) -> str:
+    """RoomLeaveReq를 보내고 RoomLeaveRes의 result 이름을 돌려준다."""
+    sock.sendall(make_packet(PACKET_ID_ROOM_LEAVE_REQ))
+    body = recv_expected(sock, PACKET_ID_ROOM_LEAVE_RES, "RoomLeaveRes")
+    return error_name(field_int(parse_fields(body), 1))
+
+
+def read_room_join_ntf(sock: socket.socket) -> str:
+    """RoomJoinNtf를 받아 들어온 사람의 닉네임을 돌려준다."""
+    return field_str(parse_fields(recv_expected(sock, PACKET_ID_ROOM_JOIN_NTF, "RoomJoinNtf")), 1)
+
+
+def read_room_leave_ntf(sock: socket.socket) -> str:
+    """RoomLeaveNtf를 받아 나간 사람의 닉네임을 돌려준다."""
+    return field_str(parse_fields(recv_expected(sock, PACKET_ID_ROOM_LEAVE_NTF, "RoomLeaveNtf")), 1)
+
+
+def read_room_close_ntf(sock: socket.socket) -> str:
+    """RoomCloseNtf를 받는다. 필드가 없으므로 받았다는 표시만 돌려준다."""
+    body = recv_expected(sock, PACKET_ID_ROOM_CLOSE_NTF, "RoomCloseNtf")
+    return f"받음 (body {len(body)}byte)"
+
+
 def connection_state(sock: socket.socket, wait: float) -> str:
     """wait초 동안 서버가 연결을 끊는지 본다. "끊김" 또는 "유지"."""
     sock.settimeout(wait)
@@ -288,6 +331,7 @@ class Scenario:
         print(f"    FAIL  {message}")
 
     def expect_open(self, sock: socket.socket) -> None:
+        # 받지 않아야 할 패킷이 와 있으면 connection_state가 예외를 던져 시나리오가 실패한다.
         self.check("연결", connection_state(sock, wait=0.3), "유지")
 
     def expect_closed(self, sock: socket.socket) -> None:
@@ -521,11 +565,17 @@ def room_not_logged_in(s: Scenario):
     result, room = room_create(sock, "오목 한판")
     s.check("RoomCreateRes", result, "NOT_LOGGED_IN")
     s.check("받은 방 정보", str(room), "None")
+    result, room, members = room_join(sock, 1)
+    s.check("RoomJoinRes", result, "NOT_LOGGED_IN")
+    s.check("받은 방 정보와 닉네임", f"{room}, {members}", "None, []")
+    s.check("RoomLeaveRes", room_leave(sock), "NOT_LOGGED_IN")
     s.expect_open(sock)
     s.expect_log("방 목록: result=ERROR_CODE_NOT_LOGGED_IN, rooms=0")
     s.expect_log(
         '방 만들기 실패: title="오목 한판", game_type=1, result=ERROR_CODE_NOT_LOGGED_IN'
     )
+    s.expect_log("방 참가 실패: room=1, result=ERROR_CODE_NOT_LOGGED_IN")
+    s.expect_log("방 나가기 실패: result=ERROR_CODE_NOT_LOGGED_IN")
 
 
 def room_create_valid(s: Scenario):
@@ -623,6 +673,136 @@ def room_host_disconnect(s: Scenario):
     s.expect_log(f"방장이 나가 방 {room.room_id} 삭제 (방 <개수>개)")
 
 
+# 방 참가, 나가기. ROOM_PLAYING은 방을 "게임 중"으로 바꾸는 패킷이 생기면 추가한다.
+
+
+def create_room(s: Scenario, host_nickname: str) -> tuple[socket.socket, RoomInfo]:
+    """새로 연결해 방까지 만든다. 준비 단계라 실패하면 시나리오를 멈춘다."""
+    host = s.connect_logged_in(host_nickname)
+    result, room = room_create(host, "오목 한판")
+    if room is None:
+        raise RuntimeError(f"준비 단계 방 만들기 실패: {result}")
+    return host, room
+
+
+def create_full_room(
+    s: Scenario, host_nickname: str, guest_nickname: str
+) -> tuple[socket.socket, socket.socket, RoomInfo]:
+    """방을 만들고 한 명을 더 넣어 2/2로 만든다. 방장이 받을 RoomJoinNtf도 미리 읽는다."""
+    host, room = create_room(s, host_nickname)
+    guest = s.connect_logged_in(guest_nickname)
+    result, joined, _ = room_join(guest, room.room_id)
+    if joined is None:
+        raise RuntimeError(f"준비 단계 방 참가 실패: {result}")
+    read_room_join_ntf(host)
+    return host, guest, joined
+
+
+def listed_players(room: RoomInfo, rooms: list[RoomInfo]) -> str:
+    """방 목록에서 room의 인원을 "1/2" 형태로 돌려준다. 없으면 "없음"."""
+    for r in rooms:
+        if r.room_id == room.room_id:
+            return f"{r.player_count}/{r.max_players}"
+    return "없음"
+
+
+def room_join_success(s: Scenario):
+    host, created = create_room(s, "rjoinhost")
+    guest = s.connect_logged_in("rjoinguest")
+    result, room, members = room_join(guest, created.room_id)
+    s.check("RoomJoinRes", result, "NONE")
+    if room is None:
+        s.fail("RoomJoinRes에 방 정보가 없음")
+        return
+    s.check("room_id", str(room.room_id), str(created.room_id))
+    s.check("title", room.title, created.title)
+    s.check("host_nickname", room.host_nickname, "rjoinhost")
+    s.check("인원", f"{room.player_count}/{room.max_players}", "2/2")
+    s.check("닉네임 (들어온 순서, 본인 포함)", str(members), "['rjoinhost', 'rjoinguest']")
+    s.check("방장이 받은 RoomJoinNtf", read_room_join_ntf(host), "rjoinguest")
+    s.check("방 목록의 인원", listed_players(room, room_list(guest)[1]), "2/2")
+    # 들어온 본인은 RoomJoinNtf를 받지 않고, 방장은 한 번만 받는다.
+    s.expect_open(guest)
+    s.expect_open(host)
+    s.expect_log(f'방 참가 성공: room={room.room_id}, nickname="rjoinguest" (인원 2/2)')
+
+
+def room_join_fail(s: Scenario):
+    host, _, full = create_full_room(s, "rfullhost", "rfullguest")
+    _, other = create_room(s, "rfullother")
+    sock = s.connect_logged_in("rfulllate")
+
+    s.check("room_id=0", room_join(sock, 0)[0], "ROOM_NOT_FOUND")
+    s.check("없는 방 번호", room_join(sock, 0xFFFFFFFF)[0], "ROOM_NOT_FOUND")
+    result, room, members = room_join(sock, full.room_id)
+    s.check("가득 찬 방", result, "ROOM_FULL")
+    s.check("받은 방 정보와 닉네임", f"{room}, {members}", "None, []")
+    s.check("실패 후 다른 방", room_join(sock, other.room_id)[0], "NONE")
+
+    s.check("방 안에서 다른 방", room_join(host, other.room_id)[0], "ALREADY_IN_ROOM")
+    s.check("방 안에서 자기 방", room_join(host, full.room_id)[0], "ALREADY_IN_ROOM")
+    s.check("방 안에서 없는 방 (없는 방보다 먼저 판정)", room_join(host, 0)[0], "ALREADY_IN_ROOM")
+    s.expect_open(host)  # 참가에 실패한 사람 때문에 알림이 오면 안 된다
+    s.expect_log("방 참가 실패: room=0, result=ERROR_CODE_ROOM_NOT_FOUND")
+    s.expect_log(f"방 참가 실패: room={full.room_id}, result=ERROR_CODE_ROOM_FULL")
+
+
+def room_leave_guest(s: Scenario):
+    host, guest, room = create_full_room(s, "rguesthost", "rguest")
+    s.check("RoomLeaveRes", room_leave(guest), "NONE")
+    s.check("방장이 받은 RoomLeaveNtf", read_room_leave_ntf(host), "rguest")
+    s.check("방 목록의 인원", listed_players(room, room_list(guest)[1]), "1/2")
+    s.expect_open(guest)  # 나간 본인은 RoomLeaveNtf를 받지 않는다
+
+    result, _, members = room_join(guest, room.room_id)
+    s.check("같은 방에 다시 참가", f"{result}, {members}", "NONE, ['rguesthost', 'rguest']")
+    s.check("방장이 받은 RoomJoinNtf", read_room_join_ntf(host), "rguest")
+    s.expect_log(f'방 {room.room_id}에서 나감: nickname="rguest" (인원 1/2)')
+
+
+def room_leave_host(s: Scenario):
+    host, guest, room = create_full_room(s, "rhosthost", "rhostguest")
+    s.check("RoomLeaveRes", room_leave(host), "NONE")
+    s.check("남은 사람이 받은 RoomCloseNtf", read_room_close_ntf(guest), "받음 (body 0byte)")
+    s.check("방 목록", found(room, room_list(guest)[1]), "없음")
+    # 방장과 거의 동시에 나가기를 눌러 RoomCloseNtf 뒤에 RoomLeaveReq가 도착한 경우와 같다.
+    s.check("남은 사람의 RoomLeaveRes", room_leave(guest), "NOT_IN_ROOM")
+    s.check("없어진 방에 참가", room_join(guest, room.room_id)[0], "ROOM_NOT_FOUND")
+    s.check("남은 사람이 새 방 만들기", room_create(guest, "두번째 방")[0], "NONE")
+    s.check("방장이 새 방 만들기", room_create(host, "세번째 방")[0], "NONE")
+    s.expect_open(host)  # 나간 방장은 RoomCloseNtf를 받지 않는다
+    s.expect_log(f"방장이 나가 방 {room.room_id} 삭제 (방 <개수>개)")
+
+
+def room_leave_not_in_room(s: Scenario):
+    sock = s.connect_logged_in("rnotin")
+    s.check("로비에서 RoomLeaveRes", room_leave(sock), "NOT_IN_ROOM")
+    s.check("방 만들기", room_create(sock, "오목 한판")[0], "NONE")
+    s.check("혼자 있는 방에서 나가기", room_leave(sock), "NONE")
+    s.check("두 번 나가기", room_leave(sock), "NOT_IN_ROOM")
+    s.expect_open(sock)
+    s.expect_log("방 나가기 실패: result=ERROR_CODE_NOT_IN_ROOM")
+
+
+def room_guest_disconnect(s: Scenario):
+    host, guest, room = create_full_room(s, "rdropg1", "rdropg2")
+    guest.close()
+    s.check("방장이 받은 RoomLeaveNtf", read_room_leave_ntf(host), "rdropg2")
+    s.check("방 목록의 인원", listed_players(room, room_list(host)[1]), "1/2")
+    late = s.connect_logged_in("rdropg3")
+    s.check("빈자리에 다른 사람 참가", room_join(late, room.room_id)[0], "NONE")
+    s.expect_log(f'방 {room.room_id}에서 나감: nickname="rdropg2" (인원 1/2)')
+
+
+def room_host_disconnect_with_guest(s: Scenario):
+    host, guest, room = create_full_room(s, "rdroph1", "rdroph2")
+    host.close()
+    s.check("남은 사람이 받은 RoomCloseNtf", read_room_close_ntf(guest), "받음 (body 0byte)")
+    s.check("방 목록", found(room, room_list(guest)[1]), "없음")
+    s.check("남은 사람이 새 방 만들기", room_create(guest, "두번째 방")[0], "NONE")
+    s.expect_log(f"방장이 나가 방 {room.room_id} 삭제 (방 <개수>개)")
+
+
 SCENARIOS = {
     "framing": [
         ("정상 패킷 1개", framing_single),
@@ -655,6 +835,13 @@ SCENARIOS = {
         ("이미 방에 있는 연결", room_create_already_in_room),
         ("방 목록 순서와 내용", room_list_order),
         ("방장 연결 종료 시 방 삭제", room_host_disconnect),
+        ("방 참가 성공과 알림", room_join_success),
+        ("방 참가 실패", room_join_fail),
+        ("참가자가 나갔다가 다시 참가", room_leave_guest),
+        ("방장이 나가면 방 삭제와 알림", room_leave_host),
+        ("방에 없을 때 나가기", room_leave_not_in_room),
+        ("참가자 연결 종료 시 알림", room_guest_disconnect),
+        ("방장 연결 종료 시 남은 사람에게 알림", room_host_disconnect_with_guest),
     ],
 }
 

@@ -51,7 +51,7 @@ asio::awaitable<void> Server::acceptLoop() {
 void Server::removeSession(std::uint64_t id) {
     if (const auto it = sessions_.find(id); it != sessions_.end()) {
         Session &session = *it->second;
-        // 방장이었으면 방도 없어진다. 방 정보에 닉네임을 쓰므로 세션을 지우기 전에 한다.
+        // 방에 있었으면 남은 사람에게 알린다. 알림에 닉네임을 쓰므로 세션을 지우기 전에 한다.
         leaveRoom(session);
         // 로그인했던 세션이면 닉네임을 풀어서 다른 사람이 쓸 수 있게 한다.
         if (session.isLoggedIn()) {
@@ -82,6 +82,16 @@ void Server::registerHandlers() {
         boardgame::PACKET_ID_ROOM_CREATE_REQ,
         [this](Session &session, const boardgame::RoomCreateReq &req) {
             handleRoomCreateReq(session, req);
+        });
+    dispatcher_.on<boardgame::RoomJoinReq>(
+        boardgame::PACKET_ID_ROOM_JOIN_REQ,
+        [this](Session &session, const boardgame::RoomJoinReq &req) {
+            handleRoomJoinReq(session, req);
+        });
+    dispatcher_.on<boardgame::RoomLeaveReq>(
+        boardgame::PACKET_ID_ROOM_LEAVE_REQ,
+        [this](Session &session, const boardgame::RoomLeaveReq &req) {
+            handleRoomLeaveReq(session, req);
         });
 }
 
@@ -182,6 +192,79 @@ boardgame::ErrorCode Server::checkRoomCreate(const Session &session,
     return boardgame::ERROR_CODE_NONE;
 }
 
+// 성공하면 요청한 연결을 방에 넣고, 이미 방에 있던 사람들에게 알린다. 실패해도 연결은 유지된다.
+void Server::handleRoomJoinReq(Session &session, const boardgame::RoomJoinReq &req) {
+    boardgame::RoomJoinRes res;
+    const auto result = checkRoomJoin(session, req.room_id());
+    res.set_result(result);
+
+    if (result == boardgame::ERROR_CODE_NONE) {
+        Room &room = rooms_.at(req.room_id()); // checkRoomJoin에서 있는 방인지 확인했다
+
+        boardgame::RoomJoinNtf ntf;
+        ntf.set_nickname(session.nickname());
+        sendToMembers(room, boardgame::PACKET_ID_ROOM_JOIN_NTF, ntf); // 본인을 넣기 전에 보낸다
+
+        room.memberSessionIds.push_back(session.id());
+        session.setRoomId(room.id);
+
+        fillRoomInfo(room, *res.mutable_room());
+        for (const auto memberId : room.memberSessionIds) {
+            if (const auto it = sessions_.find(memberId); it != sessions_.end()) {
+                res.add_member_nicknames(it->second->nickname());
+            }
+        }
+        std::println("[세션 {}] 방 참가 성공: room={}, nickname={:?} (인원 {}/{})", session.id(),
+                     room.id, session.nickname(), room.memberSessionIds.size(),
+                     maxPlayers(room.gameType));
+    } else {
+        std::println("[세션 {}] 방 참가 실패: room={}, result={}", session.id(), req.room_id(),
+                     boardgame::ErrorCode_Name(result));
+    }
+
+    session.send(boardgame::PACKET_ID_ROOM_JOIN_RES, res);
+}
+
+// PROTOCOL.md 4장 RoomJoinReq "서버 처리 순서"대로 판정한다.
+boardgame::ErrorCode Server::checkRoomJoin(const Session &session, std::uint32_t roomId) const {
+    if (!session.isLoggedIn()) {
+        return boardgame::ERROR_CODE_NOT_LOGGED_IN;
+    }
+    if (session.isInRoom()) {
+        return boardgame::ERROR_CODE_ALREADY_IN_ROOM;
+    }
+    const auto it = rooms_.find(roomId);
+    if (it == rooms_.end()) {
+        return boardgame::ERROR_CODE_ROOM_NOT_FOUND;
+    }
+    const Room &room = it->second;
+    if (room.state == boardgame::ROOM_STATE_PLAYING) {
+        return boardgame::ERROR_CODE_ROOM_PLAYING;
+    }
+    if (room.memberSessionIds.size() >= maxPlayers(room.gameType)) {
+        return boardgame::ERROR_CODE_ROOM_FULL;
+    }
+    return boardgame::ERROR_CODE_NONE;
+}
+
+// PROTOCOL.md 4장 RoomLeaveReq "서버 처리 순서"대로 처리한다. 남은 사람에게는 leaveRoom이 알린다.
+void Server::handleRoomLeaveReq(Session &session, const boardgame::RoomLeaveReq & /*req*/) {
+    boardgame::RoomLeaveRes res;
+    if (!session.isLoggedIn()) {
+        res.set_result(boardgame::ERROR_CODE_NOT_LOGGED_IN);
+    } else if (!session.isInRoom()) {
+        res.set_result(boardgame::ERROR_CODE_NOT_IN_ROOM);
+    } else {
+        leaveRoom(session);
+    }
+
+    if (res.result() != boardgame::ERROR_CODE_NONE) {
+        std::println("[세션 {}] 방 나가기 실패: result={}", session.id(),
+                     boardgame::ErrorCode_Name(res.result()));
+    }
+    session.send(boardgame::PACKET_ID_ROOM_LEAVE_RES, res);
+}
+
 // ===== 방 =====
 
 void Server::fillRoomInfo(const Room &room, boardgame::RoomInfo &info) const {
@@ -194,6 +277,15 @@ void Server::fillRoomInfo(const Room &room, boardgame::RoomInfo &info) const {
     info.set_player_count(static_cast<std::uint32_t>(room.memberSessionIds.size()));
     info.set_max_players(maxPlayers(room.gameType));
     info.set_state(room.state);
+}
+
+void Server::sendToMembers(const Room &room, boardgame::PacketId id,
+                           const google::protobuf::MessageLite &msg) {
+    for (const auto memberId : room.memberSessionIds) {
+        if (const auto it = sessions_.find(memberId); it != sessions_.end()) {
+            it->second->send(id, msg);
+        }
+    }
 }
 
 void Server::leaveRoom(Session &session) {
@@ -212,7 +304,7 @@ void Server::leaveRoom(Session &session) {
 
     if (room.hostSessionId == session.id()) {
         // 방장이 나가면 방이 없어진다 (docs/screens.md 3장). 남은 사람은 로비로 돌린다.
-        // 남은 사람에게 보내는 알림은 방 참가 기능과 함께 추가한다.
+        sendToMembers(room, boardgame::PACKET_ID_ROOM_CLOSE_NTF, boardgame::RoomCloseNtf{});
         for (const auto memberId : room.memberSessionIds) {
             if (const auto member = sessions_.find(memberId); member != sessions_.end()) {
                 member->second->setRoomId(0);
@@ -221,5 +313,11 @@ void Server::leaveRoom(Session &session) {
         rooms_.erase(it);
         std::println("[세션 {}] 방장이 나가 방 {} 삭제 (방 {}개)", session.id(), roomId,
                      rooms_.size());
+    } else {
+        boardgame::RoomLeaveNtf ntf;
+        ntf.set_nickname(session.nickname());
+        sendToMembers(room, boardgame::PACKET_ID_ROOM_LEAVE_NTF, ntf);
+        std::println("[세션 {}] 방 {}에서 나감: nickname={:?} (인원 {}/{})", session.id(), roomId,
+                     session.nickname(), room.memberSessionIds.size(), maxPlayers(room.gameType));
     }
 }
