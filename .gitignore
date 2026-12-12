@@ -22,6 +22,7 @@ client/[Bb]uild/
 client/[Bb]uilds/
 client/[Ll]ogs/
 client/[Uu]ser[Ss]ettings/
+client/.utmp/
 client/[Mm]emoryCaptures/
 client/[Rr]ecordings/
 client/Assets/Plugins/Editor/JetBrains*
