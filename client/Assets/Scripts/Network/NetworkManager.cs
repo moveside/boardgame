@@ -17,10 +17,13 @@ namespace Boardgame.Network
     {
         private const int ConnectTimeoutMs = 5000;
 
+        // 기본 서버 주소. SetServer로 다른 주소를 정하면 쓰지 않는다.
         [SerializeField] private string host = "127.0.0.1";
         [SerializeField] private int port = 18010;
 
         private readonly Dictionary<PacketId, Action<IMessage>> handlers = new Dictionary<PacketId, Action<IMessage>>();
+        private string customHost; // SetServer로 정한 주소. 없으면 null
+        private int customPort;
         private NetworkClient client;
         private bool dispatchPaused; // 씬을 옮기는 중이라 받은 패킷을 큐에 쌓아 두는지
 
@@ -30,6 +33,12 @@ namespace Boardgame.Network
         public event Action<string> Disconnected;
 
         public bool IsConnected => client != null && client.IsConnected;
+
+        /// <summary>접속할 서버 ("주소:포트").</summary>
+        public string ServerAddress => $"{Host}:{Port}";
+
+        private string Host => customHost ?? host;
+        private int Port => customHost != null ? customPort : port;
 
         // 도메인 리로드를 끈 상태에서는 static 값이 이전 Play에서 남아 있으므로 Play를 시작할 때 비운다.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -64,6 +73,27 @@ namespace Boardgame.Network
         }
 
         /// <summary>
+        /// 접속할 서버를 바꾼다. 다음 ConnectAsync부터 쓴다.
+        /// 주소가 달라졌는데 이미 연결되어 있거나 접속 중이면 그 연결은 끊는다.
+        /// </summary>
+        public void SetServer(string newHost, int newPort)
+        {
+            string before = ServerAddress;
+            customHost = newHost;
+            customPort = newPort;
+            if (ServerAddress != before)
+            {
+                Disconnect("서버 주소 변경");
+            }
+        }
+
+        /// <summary>SetServer로 정한 주소를 지우고 기본 서버 주소로 되돌린다.</summary>
+        public void ResetServer()
+        {
+            SetServer(null, 0);
+        }
+
+        /// <summary>
         /// 서버에 접속한다. 이미 연결되어 있거나 접속 중이면 InvalidOperationException.
         /// 실패하면 예외를 던진다 (NetworkClient.ConnectAsync 참고).
         /// </summary>
@@ -78,7 +108,7 @@ namespace Boardgame.Network
             client = newClient;
             try
             {
-                await newClient.ConnectAsync(host, port, ConnectTimeoutMs, destroyCancellationToken);
+                await newClient.ConnectAsync(Host, Port, ConnectTimeoutMs, destroyCancellationToken);
             }
             catch
             {
@@ -88,7 +118,7 @@ namespace Boardgame.Network
                 }
                 throw;
             }
-            Debug.Log($"[Network] 서버 접속: {host}:{port}");
+            Debug.Log($"[Network] 서버 접속: {ServerAddress}");
         }
 
         /// <summary>패킷을 보낸다. 연결되어 있지 않으면 보내지 않고 false.</summary>
