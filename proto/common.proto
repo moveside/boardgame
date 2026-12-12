@@ -26,6 +26,19 @@ enum PacketId {
   PACKET_ID_ROOM_JOIN_NTF = 0x0203;
   PACKET_ID_ROOM_LEAVE_NTF = 0x0204;
   PACKET_ID_ROOM_CLOSE_NTF = 0x0205;
+  PACKET_ID_GAME_START_REQ = 0x0206;
+  PACKET_ID_GAME_START_RES = 0x0207;
+
+  // 포인트오목 (0x1000 ~ 0x10FF)
+  PACKET_ID_POINT_OMOK_START_NTF = 0x1001;
+  PACKET_ID_POINT_OMOK_TURN_NTF = 0x1002;
+  PACKET_ID_POINT_OMOK_SELECT_REQ = 0x1003;
+  PACKET_ID_POINT_OMOK_SELECT_RES = 0x1004;
+  PACKET_ID_POINT_OMOK_SELECT_NTF = 0x1005;
+  PACKET_ID_POINT_OMOK_BID_REQ = 0x1006;
+  PACKET_ID_POINT_OMOK_BID_RES = 0x1007;
+  PACKET_ID_POINT_OMOK_RESULT_NTF = 0x1008;
+  PACKET_ID_POINT_OMOK_END_NTF = 0x1009;
 }
 
 // 에러 코드. PROTOCOL.md 5장과 항상 일치시킨다.
@@ -40,9 +53,16 @@ enum ErrorCode {
   ERROR_CODE_ROOM_TITLE_INVALID = 10006;  // 방 제목 규칙 위반 (docs/screens.md 방 제목 규칙)
   ERROR_CODE_GAME_TYPE_INVALID = 10007;   // 없는 게임 종류 (NONE 포함)
   ERROR_CODE_ROOM_NOT_FOUND = 10008;      // 없는 방 (이미 없어진 방 포함)
-  ERROR_CODE_ROOM_PLAYING = 10009;        // 게임 중인 방에 참가
+  ERROR_CODE_ROOM_PLAYING = 10009;        // 게임 중인 방에 참가, 게임 중에 다시 게임 시작
   ERROR_CODE_ROOM_FULL = 10010;           // 인원이 가득 찬 방에 참가
   ERROR_CODE_NOT_IN_ROOM = 10011;         // 방에 없는데 방 안에서 하는 요청
+  ERROR_CODE_NOT_HOST = 10012;            // 방장이 아닌데 방장만 하는 요청
+  ERROR_CODE_NOT_ENOUGH_PLAYERS = 10013;  // 게임을 시작할 인원이 모자람
+  ERROR_CODE_GAME_NOT_PLAYING = 10014;    // 그 게임을 하고 있지 않은데 게임 요청
+  ERROR_CODE_GAME_PHASE_INVALID = 10015;  // 지금 단계에서 받지 않는 요청 (지난 턴, 이미 제출함)
+  ERROR_CODE_NOT_SELECTOR = 10016;        // 이번 턴의 선이 아닌데 칸 선택
+  ERROR_CODE_CELL_INVALID = 10017;        // 고를 수 없는 칸
+  ERROR_CODE_POINT_INVALID = 10018;       // 걸 수 없는 포인트
 }
 
 // 게임 종류. PROTOCOL.md 6장, README "게임 목록"과 맞춘다. 로비, 방, 게임에서 같이 쓴다.

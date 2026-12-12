@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package boardgame;
+
+option csharp_namespace = "Boardgame.Protocol";
+
+import "common.proto";
+
+// 포인트오목. 규칙은 docs/games/point-omok.md 참고.
+
+// 돌 색. 첫 선이 흑이다.
+enum PointOmokStone {
+  POINT_OMOK_STONE_NONE = 0;
+  POINT_OMOK_STONE_BLACK = 1;
+  POINT_OMOK_STONE_WHITE = 2;
+}
+
+// 게임이 끝난 이유
+enum PointOmokEndReason {
+  POINT_OMOK_END_REASON_NONE = 0;
+  POINT_OMOK_END_REASON_FIVE = 1;           // 오목이 만들어짐
+  POINT_OMOK_END_REASON_NO_SPACE = 2;       // 이어진 빈칸 3개가 더 없음 (무승부)
+  POINT_OMOK_END_REASON_OPPONENT_LEFT = 3;  // 상대가 나가거나 연결이 끊김
+}
+
+// 판의 칸. 왼쪽 위가 (0, 0)이고 x는 오른쪽, y는 아래쪽으로 커진다.
+message PointOmokCell {
+  uint32 x = 1;  // 0 ~ 18
+  uint32 y = 2;  // 0 ~ 18
+}
+
+// 오목이 된 줄 하나
+message PointOmokLine {
+  repeated PointOmokCell cells = 1;  // 5칸. 한쪽 끝부터 차례로
+}
+
+// 게임 시작 (S→C). 받는 사람마다 내용이 다르다.
+message PointOmokStartNtf {
+  PointOmokStone my_stone = 1;   // 받는 사람의 돌 색
+  string opponent_nickname = 2;
+}
+
+// 턴 시작 (S→C). 선이 칸을 고를 차례다. 받는 사람마다 my_points가 다르다.
+message PointOmokTurnNtf {
+  uint32 turn = 1;                // 1부터 매긴다
+  PointOmokStone selector = 2;    // 이번 턴의 선
+  uint32 my_points = 3;           // 받는 사람이 가진 포인트. 상대의 포인트는 보내지 않는다
+  uint32 time_limit_seconds = 4;  // 칸 선택 제한 시간
+}
+
+// 칸 선택 (C→S). 이번 턴의 선만 보낸다.
+message PointOmokSelectReq {
+  uint32 turn = 1;                   // PointOmokTurnNtf.turn
+  repeated PointOmokCell cells = 2;  // 3칸. 순서는 상관없다
+}
+
+// 칸 선택 결과 (S→C)
+message PointOmokSelectRes {
+  ErrorCode result = 1;
+}
+
+// 고른 칸 공개 (S→C). 두 사람 모두 포인트를 걸 차례다. 시간 초과로 서버가 고른 경우도 같다.
+message PointOmokSelectNtf {
+  uint32 turn = 1;
+  repeated PointOmokCell cells = 2;  // 3칸
+  uint32 time_limit_seconds = 3;     // 포인트 제시 제한 시간
+}
+
+// 포인트 제시 (C→S)
+message PointOmokBidReq {
+  uint32 turn = 1;             // PointOmokSelectNtf.turn
+  repeated uint32 points = 2;  // 3개. PointOmokSelectNtf.cells와 같은 순서
+}
+
+// 포인트 제시 결과 (S→C)
+message PointOmokBidRes {
+  ErrorCode result = 1;
+}
+
+// 턴 결과 (S→C). 건 포인트와, 포인트가 같았는지는 보내지 않는다.
+message PointOmokResultNtf {
+  uint32 turn = 1;
+  repeated PointOmokStone stones = 2;  // 놓인 돌 3개. PointOmokSelectNtf.cells와 같은 순서
+}
+
+// 게임 종료 (S→C)
+message PointOmokEndNtf {
+  PointOmokStone winner = 1;  // 이긴 돌 색. 무승부면 NONE
+  PointOmokEndReason reason = 2;
+  repeated PointOmokLine lines = 3;  // 오목이 된 모든 줄 (두 색 모두). reason이 FIVE일 때만 채운다
+}

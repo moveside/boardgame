@@ -93,6 +93,7 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 | `0x0100` ~ `0x01FF` | 로비 |
 | `0x0200` ~ `0x02FF` | 방 |
 | `0x1000` ~ | 게임별 (게임마다 `0x0100`씩 할당) |
+| `0x1000` ~ `0x10FF` | 포인트오목 |
 
 | ID | 이름 | 방향 | 설명 |
 |---|---|---|---|
@@ -109,6 +110,17 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 | 0x0203 | RoomJoinNtf | S→C | 다른 사람이 방에 들어옴 |
 | 0x0204 | RoomLeaveNtf | S→C | 방장이 아닌 사람이 방에서 나감 |
 | 0x0205 | RoomCloseNtf | S→C | 방장이 나가서 방이 없어짐 |
+| 0x0206 | GameStartReq | C→S | 게임 시작 요청 (방장) |
+| 0x0207 | GameStartRes | S→C | 게임 시작 결과 |
+| 0x1001 | PointOmokStartNtf | S→C | 포인트오목 시작 |
+| 0x1002 | PointOmokTurnNtf | S→C | 턴 시작 (칸 선택 차례) |
+| 0x1003 | PointOmokSelectReq | C→S | 칸 선택 |
+| 0x1004 | PointOmokSelectRes | S→C | 칸 선택 결과 |
+| 0x1005 | PointOmokSelectNtf | S→C | 고른 칸 공개 (포인트 제시 차례) |
+| 0x1006 | PointOmokBidReq | C→S | 포인트 제시 |
+| 0x1007 | PointOmokBidRes | S→C | 포인트 제시 결과 |
+| 0x1008 | PointOmokResultNtf | S→C | 턴 결과 (놓인 돌) |
+| 0x1009 | PointOmokEndNtf | S→C | 포인트오목 종료 |
 
 ## 4. 패킷 상세
 
@@ -247,6 +259,9 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 
 방에 있는 연결이 끊겼을 때도 남은 사람에게 같은 알림을 보낸다.
 
+게임 중에 나가거나 연결이 끊기면 남은 사람은 게임별 종료 알림(예: PointOmokEndNtf)을 먼저 받고,
+이어서 위 표의 알림을 받는다. 나간 본인은 종료 알림을 받지 않는다.
+
 ### RoomLeaveRes — ID 0x0202, S→C (`room.proto`)
 
 | 필드 | 타입 | 설명 |
@@ -277,6 +292,155 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 필드 없음. 방장이 나가거나 연결이 끊겨 방이 없어지면 남은 사람들에게 보낸다.
 받은 사람은 이미 방에서 나온 상태이므로 RoomLeaveReq를 보내지 않고 로비로 돌아간다.
 
+### GameStartReq — ID 0x0206, C→S (`room.proto`)
+
+필드 없음. 방장이 시작 버튼을 누를 때 보낸다. 게임이 끝난 뒤의 재대결도 같은 요청을 쓴다.
+
+응답: GameStartRes
+
+서버 처리 순서:
+
+1. 로그인 전이면 `NOT_LOGGED_IN`
+2. 방에 없으면 `NOT_IN_ROOM`
+3. 방장이 아니면 `NOT_HOST`
+4. 이미 게임 중이면 `ROOM_PLAYING`
+5. 시작 인원(6장)보다 적으면 `NOT_ENOUGH_PLAYERS`
+6. 모두 통과하면 방 상태를 `PLAYING`으로 바꾸고 `NONE`으로 응답한다.
+   이어서 방에 있는 모든 사람에게 게임별 시작 알림을 보낸다 (포인트오목은 PointOmokStartNtf)
+
+- 게임이 끝나면 방 상태는 바로 `WAITING`이 된다. 결과 화면을 닫았다고 알리는 패킷은 없다.
+  상대가 아직 결과를 보고 있어도 방장은 다시 시작할 수 있고, 시작 알림을 받은 사람은 새 게임으로 넘어간다.
+
+### GameStartRes — ID 0x0207, S→C (`room.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| result | ErrorCode | `NONE`이면 게임 시작 성공 |
+
+### 포인트오목 진행 (`point_omok.proto`)
+
+규칙은 docs/games/point-omok.md 참고. 아래 순서로 주고받는다.
+
+| 단계 | 패킷 |
+|---|---|
+| 시작 | 두 사람에게 PointOmokStartNtf, 이어서 첫 PointOmokTurnNtf |
+| 칸 선택 | 선이 PointOmokSelectReq → PointOmokSelectRes, 이어서 두 사람에게 PointOmokSelectNtf |
+| 포인트 제시 | 두 사람이 각자 PointOmokBidReq → PointOmokBidRes |
+| 턴 결과 | 둘 다 제시하면 두 사람에게 PointOmokResultNtf, 이어서 다음 PointOmokTurnNtf 또는 PointOmokEndNtf |
+
+- 요청한 사람은 항상 응답(Res)을 먼저 받고 그다음 알림(Ntf)을 받는다.
+- 제한 시간은 서버가 잰다. 시간은 TurnNtf, SelectNtf의 `time_limit_seconds`로 알리고,
+  서버는 전송 지연을 고려해 1초 더 기다린 뒤 시간 초과로 처리한다.
+- 시간이 지나면 서버가 대신 고르거나 걸고, 요청이 있었을 때와 같은 알림을 보낸다. Res는 보내지 않는다.
+  시간 초과였는지는 알리지 않는다.
+- 시간 초과와 거의 동시에 보낸 요청은 `GAME_PHASE_INVALID`를 받을 수 있다.
+  클라이언트는 오류로 표시하지 않고 이어서 오는 알림을 따른다.
+- 상대의 포인트(가진 것, 건 것)와 포인트가 같았는지는 어떤 패킷에도 넣지 않는다.
+
+`PointOmokStone` 값: `POINT_OMOK_STONE_NONE = 0`, `POINT_OMOK_STONE_BLACK = 1`(첫 선), `POINT_OMOK_STONE_WHITE = 2`
+
+`PointOmokEndReason` 값: `POINT_OMOK_END_REASON_NONE = 0`(쓰지 않음), `POINT_OMOK_END_REASON_FIVE = 1`(오목),
+`POINT_OMOK_END_REASON_NO_SPACE = 2`(이어진 빈칸 3개가 없어 무승부), `POINT_OMOK_END_REASON_OPPONENT_LEFT = 3`(상대가 나가거나 연결이 끊김)
+
+### PointOmokCell, PointOmokLine (`point_omok.proto`)
+
+| 메시지 | 필드 | 타입 | 설명 |
+|---|---|---|---|
+| PointOmokCell | x | uint32 | 0~18. 왼쪽 위가 (0, 0)이고 오른쪽으로 커진다 |
+| PointOmokCell | y | uint32 | 0~18. 아래쪽으로 커진다 |
+| PointOmokLine | cells | repeated PointOmokCell | 오목이 된 줄의 5칸. 한쪽 끝부터 차례로 |
+
+### PointOmokStartNtf — ID 0x1001, S→C (`point_omok.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| my_stone | PointOmokStone | 받는 사람의 돌 색. 서버가 무작위로 정한 첫 선이 흑이다 |
+| opponent_nickname | string | 상대 닉네임 |
+
+### PointOmokTurnNtf — ID 0x1002, S→C (`point_omok.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| turn | uint32 | 턴 번호. 1부터 매긴다 |
+| selector | PointOmokStone | 이번 턴의 선 |
+| my_points | uint32 | 받는 사람이 이번 턴에 가진 포인트 |
+| time_limit_seconds | uint32 | 칸 선택 제한 시간 (초) |
+
+### PointOmokSelectReq — ID 0x1003, C→S (`point_omok.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| turn | uint32 | 받은 PointOmokTurnNtf의 turn |
+| cells | repeated PointOmokCell | 고른 칸 3개. 순서는 상관없다 |
+
+응답: PointOmokSelectRes
+
+서버 처리 순서:
+
+1. 로그인 전이면 `NOT_LOGGED_IN`
+2. 방에 없으면 `NOT_IN_ROOM`
+3. 방에서 포인트오목을 하고 있지 않으면 `GAME_NOT_PLAYING`
+4. `turn`이 지금 턴이 아니거나 칸 선택 단계가 아니면 `GAME_PHASE_INVALID` (이미 고른 경우 포함)
+5. 이번 턴의 선이 아니면 `NOT_SELECTOR`
+6. 칸이 3개가 아니거나, 판 밖이거나, 돌이 있거나, 한 방향으로 서로 붙어 있지 않으면 `CELL_INVALID`
+7. 모두 통과하면 `NONE`으로 응답하고 두 사람에게 PointOmokSelectNtf를 보낸다
+
+### PointOmokSelectRes — ID 0x1004, S→C (`point_omok.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| result | ErrorCode | `NONE`이면 칸 선택 성공. `CELL_INVALID`면 제한 시간 안에 다시 보낼 수 있다 |
+
+### PointOmokSelectNtf — ID 0x1005, S→C (`point_omok.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| turn | uint32 | 턴 번호 |
+| cells | repeated PointOmokCell | 고른 칸 3개 |
+| time_limit_seconds | uint32 | 포인트 제시 제한 시간 (초) |
+
+### PointOmokBidReq — ID 0x1006, C→S (`point_omok.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| turn | uint32 | 받은 PointOmokSelectNtf의 turn |
+| points | repeated uint32 | 칸마다 건 포인트 3개. PointOmokSelectNtf의 cells와 같은 순서 |
+
+응답: PointOmokBidRes
+
+서버 처리 순서:
+
+1. 로그인 전이면 `NOT_LOGGED_IN`
+2. 방에 없으면 `NOT_IN_ROOM`
+3. 방에서 포인트오목을 하고 있지 않으면 `GAME_NOT_PLAYING`
+4. `turn`이 지금 턴이 아니거나, 포인트 제시 단계가 아니거나, 이미 제시했으면 `GAME_PHASE_INVALID`
+5. 포인트가 3개가 아니거나, 1보다 작은 값이 있거나, 합계가 가진 포인트를 넘으면 `POINT_INVALID`
+6. 모두 통과하면 `NONE`으로 응답한다. 두 사람이 모두 제시했으면 PointOmokResultNtf를 보낸다
+
+### PointOmokBidRes — ID 0x1007, S→C (`point_omok.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| result | ErrorCode | `NONE`이면 포인트 제시 성공. `POINT_INVALID`면 제한 시간 안에 다시 보낼 수 있다 |
+
+### PointOmokResultNtf — ID 0x1008, S→C (`point_omok.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| turn | uint32 | 턴 번호 |
+| stones | repeated PointOmokStone | 놓인 돌 3개. PointOmokSelectNtf의 cells와 같은 순서 |
+
+### PointOmokEndNtf — ID 0x1009, S→C (`point_omok.proto`)
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| winner | PointOmokStone | 이긴 돌 색. 무승부면 `NONE` |
+| reason | PointOmokEndReason | 끝난 이유 |
+| lines | repeated PointOmokLine | 오목이 된 모든 줄 (두 색 모두). `reason`이 `FIVE`일 때만 채운다 |
+
+결과를 본 뒤의 화면 이동은 docs/screens.md 4장 참고. `OPPONENT_LEFT`면 이어서 RoomLeaveNtf나 RoomCloseNtf가 온다.
+RoomCloseNtf가 와도 결과를 먼저 보여 준 뒤 로비로 돌아간다.
+
 ## 5. 에러 코드
 
 0은 성공, 에러는 10001부터 차례로 매긴다.
@@ -292,9 +456,16 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 | 10006 | ROOM_TITLE_INVALID | 방 제목 규칙 위반 |
 | 10007 | GAME_TYPE_INVALID | 없는 게임 종류 (`NONE` 포함) |
 | 10008 | ROOM_NOT_FOUND | 없는 방에 참가를 요청함 (이미 없어진 방 포함) |
-| 10009 | ROOM_PLAYING | 게임 중인 방에 참가를 요청함 |
+| 10009 | ROOM_PLAYING | 게임 중인 방에 참가를 요청하거나, 게임 중에 다시 게임 시작을 요청함 |
 | 10010 | ROOM_FULL | 인원이 가득 찬 방에 참가를 요청함 |
-| 10011 | NOT_IN_ROOM | 방에 없는데 방 안에서 하는 요청(방 나가기)을 보냄 |
+| 10011 | NOT_IN_ROOM | 방에 없는데 방 안에서 하는 요청(방 나가기, 게임 시작, 게임 요청)을 보냄 |
+| 10012 | NOT_HOST | 방장이 아닌데 방장만 하는 요청(게임 시작)을 보냄 |
+| 10013 | NOT_ENOUGH_PLAYERS | 게임을 시작할 인원이 모자람 |
+| 10014 | GAME_NOT_PLAYING | 그 게임을 하고 있지 않은데 게임 요청을 보냄 |
+| 10015 | GAME_PHASE_INVALID | 지금 단계에서 받지 않는 요청을 보냄 (지난 턴, 이미 제출함) |
+| 10016 | NOT_SELECTOR | 이번 턴의 선이 아닌데 칸 선택을 보냄 |
+| 10017 | CELL_INVALID | 고를 수 없는 칸 |
+| 10018 | POINT_INVALID | 걸 수 없는 포인트 |
 
 `.proto`에서는 `ERROR_CODE_` 접두사를 붙인다 (예: `ERROR_CODE_NICKNAME_INVALID`).
 
@@ -302,10 +473,10 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 
 `common.proto`의 `GameType`. README "게임 목록"과 맞춘다.
 
-| 값 | 이름 | 게임 | 최대 인원 |
-|---|---|---|---|
-| 0 | NONE | 쓰지 않음 (잘못된 값 검출용) | - |
-| 1 | POINT_OMOK | 포인트오목 | 2 |
+| 값 | 이름 | 게임 | 시작 인원 | 최대 인원 |
+|---|---|---|---|---|
+| 0 | NONE | 쓰지 않음 (잘못된 값 검출용) | - | - |
+| 1 | POINT_OMOK | 포인트오목 | 2 | 2 |
 
 `.proto`에서는 `GAME_TYPE_` 접두사를 붙인다 (예: `GAME_TYPE_POINT_OMOK`).
 
@@ -315,6 +486,7 @@ TCP는 패킷 경계를 보장하지 않는다. 한 번의 읽기에 패킷 일�
 
 | 날짜 | 변경 내용 | 영향 받는 쪽 |
 |---|---|---|
+| 2026-12-12 | 게임 시작(GameStartReq/Res, 0x0206~0x0207)과 포인트오목 진행 패킷(PointOmok*, 0x1001~0x1009) 추가 (`point_omok.proto` 새 파일). 에러 코드 NOT_HOST~POINT_INVALID(10012~10018) 추가, ROOM_PLAYING을 게임 중 시작 요청에도 사용. 게임 중에 나가면 게임 종료 알림 뒤에 기존 방 알림을 보내도록 확정 | 서버, 클라이언트 (C# 재생성 필요) |
 | 2026-12-12 | 방 참가(RoomJoinReq/Res, 0x0105~0x0106), 방 나가기(RoomLeaveReq/Res, 0x0201~0x0202), 방 알림(RoomJoinNtf, RoomLeaveNtf, RoomCloseNtf, 0x0203~0x0205) 추가 (`room.proto` 새 파일). 에러 코드 ROOM_NOT_FOUND·ROOM_PLAYING·ROOM_FULL·NOT_IN_ROOM(10008~10011) 추가. 방장이 나가면 남은 사람에게 RoomCloseNtf를 보내도록 확정 | 서버, 클라이언트 (C# 재생성 필요) |
 | 2026-12-12 | 방 목록(RoomListReq/Res, 0x0101~0x0102), 방 만들기(RoomCreateReq/Res, 0x0103~0x0104) 추가 (`lobby.proto` 새 파일: RoomInfo, RoomState). `GameType` 추가(6장). 에러 코드 번호를 10001부터로 변경 (기존 1~3 → 10001~10003), NOT_LOGGED_IN·ALREADY_IN_ROOM·ROOM_TITLE_INVALID·GAME_TYPE_INVALID 추가. 로그인 전 요청 처리 규칙(4장 공통 처리 규칙) 추가 | 서버, 클라이언트 (C# 재생성 필요. 에러 코드는 이름으로만 비교하면 코드 수정 없음) |
 | 2026-12-10 | 닉네임 규칙 참조 위치를 README에서 docs/screens.md로 수정 (common.proto 주석 포함). 프로토콜 변경 없음 | 클라이언트 (C# 재생성 시 주석만 변경) |

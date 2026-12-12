@@ -26,3 +26,11 @@ message RoomLeaveNtf {
 
 // 방장이 나가서 방이 없어짐 (S→C). 연결이 끊긴 경우도 같다. 받은 사람은 이미 방에서 나온 상태다.
 message RoomCloseNtf {}
+
+// 게임 시작 요청 (C→S). 방장만 보낸다.
+message GameStartReq {}
+
+// 게임 시작 결과 (S→C). 성공하면 방에 있는 모든 사람이 게임별 시작 알림(예: PointOmokStartNtf)을 받는다.
+message GameStartRes {
+  ErrorCode result = 1;
+}
