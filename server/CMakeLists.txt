@@ -23,6 +23,7 @@ add_executable(boardgame-server
     src/nickname.cpp
     src/packet.cpp
     src/packet_dispatcher.cpp
+    src/point_omok.cpp
     src/room.cpp
     src/server.cpp
     src/session.cpp
@@ -39,3 +40,14 @@ if(PROTO_FILES)
                       PROTOC_OUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/proto)
     target_include_directories(boardgame-server PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/proto)
 endif()
+
+# ===== 단위 테스트 =====
+# 네트워크와 proto를 쓰지 않는 규칙만 시험한다. 실행: ctest --test-dir server/build
+enable_testing()
+add_executable(point-omok-test
+    tests/point_omok_test.cpp
+    src/point_omok.cpp
+)
+target_compile_options(point-omok-test PRIVATE -Wall -Wextra -Wpedantic)
+target_include_directories(point-omok-test PRIVATE src)
+add_test(NAME point-omok COMMAND point-omok-test)
