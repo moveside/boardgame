@@ -2,6 +2,7 @@ using System;
 using Boardgame.Common;
 using Boardgame.Network;
 using Boardgame.Protocol;
+using Boardgame.Room;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -175,6 +176,7 @@ namespace Boardgame.Login
                     RefreshInteractable();
                     ShowMessage($"{requestedNickname} 님, 입장했어요!");
                     Debug.Log($"[Login] 로그인 성공: {requestedNickname}");
+                    RoomSession.SetMyNickname(requestedNickname);
                     SceneFlow.GoToLobby();
                     break;
                 case ErrorCode.NicknameDuplicate:

@@ -25,6 +25,14 @@ namespace Boardgame.Network
             [PacketId.RoomJoinNtf] = RoomJoinNtf.Parser,
             [PacketId.RoomLeaveNtf] = RoomLeaveNtf.Parser,
             [PacketId.RoomCloseNtf] = RoomCloseNtf.Parser,
+            [PacketId.GameStartRes] = GameStartRes.Parser,
+            [PacketId.PointOmokStartNtf] = PointOmokStartNtf.Parser,
+            [PacketId.PointOmokTurnNtf] = PointOmokTurnNtf.Parser,
+            [PacketId.PointOmokSelectRes] = PointOmokSelectRes.Parser,
+            [PacketId.PointOmokSelectNtf] = PointOmokSelectNtf.Parser,
+            [PacketId.PointOmokBidRes] = PointOmokBidRes.Parser,
+            [PacketId.PointOmokResultNtf] = PointOmokResultNtf.Parser,
+            [PacketId.PointOmokEndNtf] = PointOmokEndNtf.Parser,
         };
 
         /// <summary>헤더 6byte를 필드별로 읽는다.</summary>
