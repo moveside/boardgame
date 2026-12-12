@@ -20,6 +20,11 @@ namespace Boardgame.Network
             [PacketId.LoginRes] = LoginRes.Parser,
             [PacketId.RoomListRes] = RoomListRes.Parser,
             [PacketId.RoomCreateRes] = RoomCreateRes.Parser,
+            [PacketId.RoomJoinRes] = RoomJoinRes.Parser,
+            [PacketId.RoomLeaveRes] = RoomLeaveRes.Parser,
+            [PacketId.RoomJoinNtf] = RoomJoinNtf.Parser,
+            [PacketId.RoomLeaveNtf] = RoomLeaveNtf.Parser,
+            [PacketId.RoomCloseNtf] = RoomCloseNtf.Parser,
         };
 
         /// <summary>헤더 6byte를 필드별로 읽는다.</summary>

@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Boardgame.Protocol;
 using Google.Protobuf;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Boardgame.Network
 {
@@ -21,6 +22,7 @@ namespace Boardgame.Network
 
         private readonly Dictionary<PacketId, Action<IMessage>> handlers = new Dictionary<PacketId, Action<IMessage>>();
         private NetworkClient client;
+        private bool dispatchPaused; // 씬을 옮기는 중이라 받은 패킷을 큐에 쌓아 두는지
 
         public static NetworkManager Instance { get; private set; }
 
@@ -45,6 +47,7 @@ namespace Boardgame.Network
             }
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            SceneManager.sceneLoaded += OnSceneLoaded;
         }
 
         private void OnDestroy()
@@ -53,6 +56,7 @@ namespace Boardgame.Network
             {
                 return;
             }
+            SceneManager.sceneLoaded -= OnSceneLoaded;
             // Play를 멈추거나 앱을 끌 때 연결을 닫아, 서버가 세션과 닉네임을 바로 정리하게 한다.
             client?.Close("NetworkManager 종료");
             client = null;
@@ -117,10 +121,25 @@ namespace Boardgame.Network
             handlers.Remove(id);
         }
 
+        /// <summary>
+        /// 다음 씬이 열릴 때까지 받은 패킷을 처리하지 않고 쌓아 둔다. 씬을 옮기기 직전에 부른다.
+        /// 씬이 바뀌는 사이에 온 패킷(예: RoomCloseNtf)이 처리할 화면이 없어 버려지지 않게 한다.
+        /// </summary>
+        public void PauseDispatchUntilSceneLoaded()
+        {
+            dispatchPaused = true;
+        }
+
+        // 새 씬의 Awake, OnEnable이 끝난 뒤 불린다. 새 화면이 처리 함수를 등록한 뒤이므로 다시 처리해도 된다.
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            dispatchPaused = false;
+        }
+
         private void Update()
         {
-            // 처리 함수 안에서 Disconnect나 ConnectAsync를 부를 수 있으므로 매번 client를 다시 본다.
-            while (client != null && client.TryDequeue(out NetworkEvent networkEvent))
+            // 처리 함수 안에서 Disconnect나 ConnectAsync를 부르거나 씬을 옮길 수 있으므로 매번 다시 본다.
+            while (!dispatchPaused && client != null && client.TryDequeue(out NetworkEvent networkEvent))
             {
                 switch (networkEvent.Type)
                 {
