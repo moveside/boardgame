@@ -69,7 +69,8 @@ namespace Boardgame.Games.PointOmok
         private Phase phase = Phase.Waiting;
         private uint turn;
         private int myPoints;
-        private IReadOnlyList<Vector2Int> openCells = Array.Empty<Vector2Int>(); // 포인트를 걸 칸. 서버가 보낸 순서
+        private IReadOnlyList<Vector2Int> openCells = Array.Empty<Vector2Int>(); // 포인트를 걸 칸. 판에서 왼쪽부터 (세로줄이면 위부터)
+        private int[] serverOrder = Array.Empty<int>(); // openCells의 칸마다 서버가 보낸 순서에서 몇 번째인지
         private bool submitted;     // 이번 단계의 요청을 보냈는지. 서버가 거절하면 다시 보낼 수 있게 푼다
         private float phaseDeadline;
         private bool timeOver;      // 이번 단계의 제한 시간이 지났는지
@@ -108,7 +109,7 @@ namespace Boardgame.Games.PointOmok
             selectSubmitButton.onClick.AddListener(OnSelectSubmitClicked);
             zoom.Tapped += OnBoardTapped;
             bidPanel.Submitted += OnBidSubmitted;
-            bidPanel.RemainingChanged += OnBidRemainingChanged;
+            bidPanel.PointsChanged += OnBidPointsChanged;
             resultPanel.Confirmed += OnResultConfirmed;
 
             NetworkManager network = NetworkManager.Instance;
@@ -152,7 +153,7 @@ namespace Boardgame.Games.PointOmok
             selectSubmitButton.onClick.RemoveListener(OnSelectSubmitClicked);
             zoom.Tapped -= OnBoardTapped;
             bidPanel.Submitted -= OnBidSubmitted;
-            bidPanel.RemainingChanged -= OnBidRemainingChanged;
+            bidPanel.PointsChanged -= OnBidPointsChanged;
             resultPanel.Confirmed -= OnResultConfirmed;
 
             NetworkManager network = NetworkManager.Instance;
@@ -212,7 +213,7 @@ namespace Boardgame.Games.PointOmok
             myStone = start.MyStone;
             myStoneImage.sprite = board.StoneSprite(myStone);
             opponentStoneImage.sprite = board.StoneSprite(myStone == PointOmokStone.Black ? PointOmokStone.White : PointOmokStone.Black);
-            bidPanel.SetBadgeSprite(board.MarkSprite);
+            bidPanel.SetBadges(board.MarkSprite, BoardView.BidColors);
             myInfoText.text = "나";
             opponentInfoText.text = start.OpponentNickname;
             turnText.text = "게임 시작";
@@ -248,7 +249,7 @@ namespace Boardgame.Games.PointOmok
             }
             else
             {
-                board.ShowPicked(openCells, false);
+                board.ShowPicked(openCells);
                 board.ShowCandidates(openCells);
                 ShowWait("상대가 칸을 고르는 중이에요.");
             }
@@ -275,7 +276,7 @@ namespace Boardgame.Games.PointOmok
 
         private void RefreshSelect()
         {
-            board.ShowPicked(picker.Picked, false);
+            board.ShowPicked(picker.Picked);
             board.ShowCandidates(CanAct ? picker.Candidates() : new List<Vector2Int>());
             if (submitted)
             {
@@ -328,22 +329,42 @@ namespace Boardgame.Games.PointOmok
         private void OnSelectNtf(PointOmokSelectNtf ntf)
         {
             turn = ntf.Turn;
-            openCells = ntf.Cells.Select(ToVector).ToArray();
+            Vector2Int[] cells = ntf.Cells.Select(ToVector).ToArray();
+            serverOrder = OrderByPosition(cells);
+            openCells = serverOrder.Select(index => cells[index]).ToArray();
             turnText.text = $"{turn}턴 · 포인트 걸기";
             guideText.text = "";
             board.ShowCandidates(Array.Empty<Vector2Int>());
             board.ShowRecent(Array.Empty<Vector2Int>());
-            board.ShowPicked(openCells, true);
             zoom.Reveal(openCells.Select(board.CellCenter).ToArray());
             EnterPhase(Phase.Bidding, ntf.TimeLimitSeconds);
             ShowLower(bidPanel.gameObject);
-            bidPanel.Begin(myPoints);
+            bidPanel.Begin(myPoints); // 판의 칸 표시는 OnBidPointsChanged에서 그린다
             bidPanel.SetInteractable(CanAct);
         }
 
-        private void OnBidRemainingChanged()
+        private void OnBidPointsChanged()
         {
             ShowRemaining(bidPanel.Remaining);
+            board.ShowBids(openCells, bidPanel.Points);
+        }
+
+        // 서버는 선이 고른 순서대로 칸을 보낸다. 버튼의 왼쪽, 오른쪽이 판과 맞도록
+        // 왼쪽 칸부터, 세로줄이면 위 칸부터 늘어놓는다. 결과는 cells의 번호다.
+        private static int[] OrderByPosition(IReadOnlyList<Vector2Int> cells)
+        {
+            return Enumerable.Range(0, cells.Count).OrderBy(i => cells[i].x).ThenBy(i => cells[i].y).ToArray();
+        }
+
+        // 건 포인트를 서버가 보낸 칸의 순서로 되돌린다.
+        private uint[] PointsInServerOrder()
+        {
+            var points = new uint[serverOrder.Length];
+            for (int i = 0; i < points.Length; i++)
+            {
+                points[serverOrder[i]] = (uint)bidPanel.Points[i];
+            }
+            return points;
         }
 
         private void ShowRemaining(int points)
@@ -358,7 +379,7 @@ namespace Boardgame.Games.PointOmok
                 return;
             }
             var req = new PointOmokBidReq { Turn = turn };
-            req.Points.AddRange(bidPanel.Points.Select(point => (uint)point));
+            req.Points.AddRange(PointsInServerOrder());
             if (!Send(PacketId.PointOmokBidReq, req))
             {
                 return;
@@ -402,10 +423,11 @@ namespace Boardgame.Games.PointOmok
             }
             for (int i = 0; i < openCells.Count; i++)
             {
-                stones[openCells[i].x, openCells[i].y] = ntf.Stones[i];
-                board.PlaceStone(openCells[i], ntf.Stones[i]);
+                PointOmokStone stone = ntf.Stones[serverOrder[i]];
+                stones[openCells[i].x, openCells[i].y] = stone;
+                board.PlaceStone(openCells[i], stone);
             }
-            board.ShowPicked(Array.Empty<Vector2Int>(), false);
+            board.ShowPicked(Array.Empty<Vector2Int>());
             board.ShowRecent(openCells);
             int mine = ntf.Stones.Count(stone => stone == myStone);
             guideText.text = $"내 돌 {mine}개, 상대 돌 {ntf.Stones.Count - mine}개가 놓였어요.";
@@ -420,7 +442,7 @@ namespace Boardgame.Games.PointOmok
                 board.AddFiveLine(ToVector(line.Cells[0]), ToVector(line.Cells[line.Cells.Count - 1]));
             }
             board.ShowCandidates(Array.Empty<Vector2Int>());
-            board.ShowPicked(Array.Empty<Vector2Int>(), false);
+            board.ShowPicked(Array.Empty<Vector2Int>());
             leavePopup.Close();
             leaveButton.gameObject.SetActive(false); // 결과를 확인하면 방으로 돌아가고, 나가기는 방에서 한다
             turnText.text = "게임 종료";

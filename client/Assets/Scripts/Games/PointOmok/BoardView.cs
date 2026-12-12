@@ -22,12 +22,20 @@ namespace Boardgame.Games.PointOmok
         private static readonly Color RecentColor = new Color(0.95f, 0.25f, 0.20f, 1f);       // 방금 놓인 돌의 테두리
         private static readonly Color FiveLineColor = new Color(1.00f, 0.35f, 0.10f, 0.75f);  // 오목이 된 줄
 
-        [SerializeField] private TMP_FontAsset numberFont; // 포인트를 걸 칸의 번호
+        /// <summary>포인트를 걸 칸 3개의 색. 거는 버튼과 짝을 알아볼 수 있게 서로 다르다.</summary>
+        public static readonly IReadOnlyList<Color> BidColors = new[]
+        {
+            new Color(0.12f, 0.35f, 0.92f, 1f), // 파랑
+            new Color(0.04f, 0.50f, 0.25f, 1f), // 초록
+            new Color(0.62f, 0.15f, 0.70f, 1f), // 보라
+        };
+
+        [SerializeField] private TMP_FontAsset numberFont; // 칸에 건 포인트
 
         private readonly List<Image> candidateMarks = new List<Image>();
         private readonly List<Image> pickedMarks = new List<Image>();
         private readonly List<Image> recentMarks = new List<Image>();
-        private readonly List<TMP_Text> numberTexts = new List<TMP_Text>();
+        private readonly List<TMP_Text> bidTexts = new List<TMP_Text>(); // pickedMarks와 같은 차례
         private readonly List<Object> createdAssets = new List<Object>(); // 직접 만들어 직접 지워야 하는 텍스처와 스프라이트
 
         private bool built;
@@ -106,18 +114,31 @@ namespace Boardgame.Games.PointOmok
             image.rectTransform.anchoredPosition = CellCenter(cell);
         }
 
-        /// <summary>고른 칸을 표시한다. numbered면 순서대로 1, 2, 3을 적는다 (포인트를 걸 때).</summary>
-        public void ShowPicked(IReadOnlyList<Vector2Int> cells, bool numbered)
+        /// <summary>고른 칸을 표시한다. ShowBids로 표시한 것은 지운다.</summary>
+        public void ShowPicked(IReadOnlyList<Vector2Int> cells)
         {
             Build();
             ShowMarks(pickedMarks, pickedLayer, markSprite, PickedColor, StoneSize, cells);
+            foreach (TMP_Text text in bidTexts)
+            {
+                text.gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>포인트를 걸 칸을 칸마다 다른 색(BidColors)으로 표시하고, 건 포인트를 적는다. points는 cells와 같은 차례.</summary>
+        public void ShowBids(IReadOnlyList<Vector2Int> cells, IReadOnlyList<int> points)
+        {
+            ShowPicked(cells);
             for (int i = 0; i < cells.Count; i++)
             {
-                if (i == numberTexts.Count)
+                if (i == bidTexts.Count)
                 {
-                    numberTexts.Add(NewNumber(pickedMarks[i].rectTransform, i + 1));
+                    bidTexts.Add(NewNumber(pickedMarks[i].rectTransform));
                 }
-                numberTexts[i].gameObject.SetActive(numbered);
+                pickedMarks[i].color = BidColors[i];
+                bidTexts[i].text = points[i].ToString();
+                bidTexts[i].fontSize = cellSize * (points[i] < 10 ? 0.65f : 0.55f); // 두 자리도 원 안에 들어가게
+                bidTexts[i].gameObject.SetActive(true);
             }
         }
 
@@ -211,6 +232,7 @@ namespace Boardgame.Games.PointOmok
                 marks[i].gameObject.SetActive(used);
                 if (used)
                 {
+                    marks[i].color = color; // 고른 칸의 표시는 ShowBids에서 색을 바꾼다
                     marks[i].rectTransform.anchoredPosition = CellCenter(cells[i]);
                 }
             }
@@ -235,7 +257,7 @@ namespace Boardgame.Games.PointOmok
             return image;
         }
 
-        private TMP_Text NewNumber(RectTransform parent, int number)
+        private TMP_Text NewNumber(RectTransform parent)
         {
             var text = new GameObject("Number", typeof(RectTransform), typeof(CanvasRenderer)).AddComponent<TextMeshProUGUI>();
             text.rectTransform.SetParent(parent, false);
@@ -244,12 +266,10 @@ namespace Boardgame.Games.PointOmok
             {
                 text.font = numberFont;
             }
-            text.fontSize = cellSize * 0.65f;
             text.alignment = TextAlignmentOptions.Center;
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.color = Color.white;
             text.raycastTarget = false;
-            text.text = number.ToString();
             return text;
         }
 

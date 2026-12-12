@@ -15,7 +15,7 @@ namespace Boardgame.Games.PointOmok
     {
         private const int MinPoint = 1;
 
-        [SerializeField] private Image[] numberBadges; // 1, 2, 3번 칸 차례
+        [SerializeField] private Image[] numberBadges; // 왼쪽부터. 판의 칸과 같은 색으로 칠한다
         [SerializeField] private Button[] minusButtons;
         [SerializeField] private Button[] plusButtons;
         [SerializeField] private TMP_Text[] pointTexts;
@@ -28,10 +28,10 @@ namespace Boardgame.Games.PointOmok
         /// <summary>제출 버튼을 눌렀을 때 불린다.</summary>
         public event Action Submitted;
 
-        /// <summary>남은 포인트가 바뀌었을 때 불린다.</summary>
-        public event Action RemainingChanged;
+        /// <summary>건 포인트가 바뀌었을 때 불린다. 새로 걸기 시작할 때도 불린다.</summary>
+        public event Action PointsChanged;
 
-        /// <summary>칸마다 건 포인트. 1, 2, 3번 칸 차례.</summary>
+        /// <summary>칸마다 건 포인트. 왼쪽부터.</summary>
         public IReadOnlyList<int> Points => points;
 
         /// <summary>가진 포인트에서 건 포인트를 뺀 값.</summary>
@@ -55,12 +55,13 @@ namespace Boardgame.Games.PointOmok
             submitButton.onClick.AddListener(() => Submitted?.Invoke());
         }
 
-        /// <summary>번호 배경을 판의 고른 칸 표시와 같은 모양으로 바꾼다.</summary>
-        public void SetBadgeSprite(Sprite sprite)
+        /// <summary>칸 표시를 판의 포인트를 걸 칸과 같은 모양과 색으로 바꾼다. colors는 왼쪽부터.</summary>
+        public void SetBadges(Sprite sprite, IReadOnlyList<Color> colors)
         {
-            foreach (Image badge in numberBadges)
+            for (int i = 0; i < numberBadges.Length; i++)
             {
-                badge.sprite = sprite;
+                numberBadges[i].sprite = sprite;
+                numberBadges[i].color = colors[i];
             }
         }
 
@@ -73,7 +74,7 @@ namespace Boardgame.Games.PointOmok
                 points[i] = MinPoint;
             }
             SetInteractable(true);
-            RemainingChanged?.Invoke();
+            PointsChanged?.Invoke();
         }
 
         public void SetInteractable(bool value)
@@ -86,7 +87,7 @@ namespace Boardgame.Games.PointOmok
         {
             points[index] += amount;
             Refresh();
-            RemainingChanged?.Invoke();
+            PointsChanged?.Invoke();
         }
 
         private void Refresh()
